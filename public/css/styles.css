@@ -1,0 +1,612 @@
+:root {
+  --bg-page: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border-color: #e2e8f0;
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.12);
+}
+
+html.dark {
+  --bg-page: #0b0f19;
+  --bg-card: #111827;
+  --bg-subtle: #1e293b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --border-color: #1f2937;
+  --accent: #818cf8;
+  --accent-hover: #6366f1;
+  --accent-soft: rgba(129, 140, 248, 0.15);
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.surface-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+html.dark .surface-card {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.surface-subtle {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+/* Homepage Blueprint & Unique Studio Accents */
+.hero-dot-grid {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(99, 102, 241, 0.14), transparent 36%),
+    radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.12), transparent 34%),
+    radial-gradient(rgba(99, 102, 241, 0.16) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+html.dark .hero-dot-grid {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(129, 140, 248, 0.18), transparent 38%),
+    radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.14), transparent 36%),
+    radial-gradient(rgba(129, 140, 248, 0.14) 1px, transparent 1px);
+}
+
+.studio-frame {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(168, 85, 247, 0.14), rgba(56, 189, 248, 0.18));
+  padding: 1px;
+  border-radius: 1.5rem;
+  box-shadow: 0 24px 60px -15px rgba(79, 70, 229, 0.16);
+}
+
+.studio-frame-inner {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  border-radius: calc(1.5rem - 1px);
+}
+
+html.dark .studio-frame-inner {
+  background-color: rgba(15, 23, 42, 0.88);
+}
+
+.dark-studio-band {
+  background: radial-gradient(circle at 75% 20%, rgba(99, 102, 241, 0.22), transparent 45%),
+              radial-gradient(circle at 15% 80%, rgba(14, 165, 233, 0.14), transparent 45%),
+              linear-gradient(180deg, #0b1120 0%, #090d16 100%);
+}
+
+.bento-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bento-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 14px 34px rgba(79, 70, 229, 0.09);
+}
+
+html.dark .bento-card {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .bento-card:hover {
+  box-shadow: 0 12px 36px rgba(99, 102, 241, 0.18);
+}
+
+.text-muted {
+  color: var(--text-secondary);
+}
+
+/* Transparency Checkerboard */
+.checkerboard-bg {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+    linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+
+html.dark .checkerboard-bg {
+  background-color: #cbd5e1;
+  background-image:
+    linear-gradient(45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(-45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #94a3b8 75%),
+    linear-gradient(-45deg, transparent 75%, #94a3b8 75%);
+}
+
+/* Interactive Before/After Comparison Slider */
+.ba-container {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.ba-after-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ba-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.5);
+  z-index: 20;
+  cursor: ew-resize;
+}
+
+.ba-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(79, 70, 229, 0.45);
+  border: 2px solid #ffffff;
+}
+
+/* Dropzone active glow */
+.dropzone-active {
+  border-color: var(--accent) !important;
+  background-color: var(--accent-soft) !important;
+  transform: scale(1.005);
+}
+
+/* Segmented pills */
+.pill-btn {
+  padding: 0.4rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.dark select,
+html.dark option {
+  background-color: #111827;
+  color: #f8fafc;
+}
+
+.pill-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.pill-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+/* Compact single-line workspace preview toolbar */
+.ws-mode-btn.pill-btn {
+  padding: 0.24rem 0.42rem;
+  font-size: 0.675rem;
+  line-height: 1.2;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* SVG container fit */
+.svg-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Smooth fade */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.25s ease-out;
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
+
+/* ==================== PROFESSIONAL ADMIN WORKSPACE UI ==================== */
+body.admin-only-mode {
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.08), transparent 34%),
+    radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.06), transparent 30%),
+    radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.admin-sidebar-shell {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .admin-sidebar-shell {
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.5);
+}
+
+.admin-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  transition: all 0.18s ease;
+  color: var(--text-secondary);
+}
+
+.admin-nav-btn:hover {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+  transform: translateX(2px);
+}
+
+.admin-nav-btn.is-active {
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 55%, #7c3aed 100%);
+  color: #ffffff !important;
+  box-shadow: 0 10px 22px -8px rgba(79, 70, 229, 0.6);
+  transform: translateX(2px);
+}
+
+.admin-nav-btn.is-active .admin-nav-badge {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.admin-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 1.15rem;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.03);
+}
+
+.admin-kpi-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 1.15rem;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.admin-kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--kpi-accent, linear-gradient(90deg, #6366f1, #8b5cf6));
+  opacity: 0.85;
+}
+
+.admin-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 14px 30px -12px rgba(79, 70, 229, 0.16);
+}
+
+.admin-table thead tr {
+  background-color: var(--bg-subtle);
+}
+
+.admin-table thead th {
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.65rem 0.75rem;
+}
+
+.admin-table tbody td {
+  padding: 0.75rem 0.75rem;
+}
+
+.admin-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.admin-table tbody tr:hover {
+  background-color: rgba(99, 102, 241, 0.04);
+}
+
+.admin-bar-track {
+  height: 7px;
+  border-radius: 9999px;
+  background-color: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.admin-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.4s ease;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focused Admin-Only Panel Mode: hides public navbar clutter & footer */
+body.admin-only-mode #main-public-nav,
+body.admin-only-mode #currency-menu-wrap,
+body.admin-only-mode #theme-toggle,
+body.admin-only-mode #header-dash-btn,
+body.admin-only-mode #mobile-menu-btn,
+body.admin-only-mode #mobile-nav,
+body.admin-only-mode footer {
+  display: none !important;
+}
+
+body.admin-only-mode #admin-header-pill {
+  display: inline-flex !important;
+}
+
+/* ==================== CREATOR USER DASHBOARD ==================== */
+.user-hero-banner {
+  background: linear-gradient(125deg, #1e1b4b 0%, #312e81 48%, #0f766e 100%);
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 36px -14px rgba(49, 46, 129, 0.38);
+}
+
+.user-hero-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 85% 20%, rgba(45, 212, 191, 0.25), transparent 55%),
+              radial-gradient(circle at 12% 90%, rgba(129, 140, 248, 0.25), transparent 50%);
+  pointer-events: none;
+}
+
+.user-sidebar-shell {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 1.2rem;
+  box-shadow: 0 6px 22px rgba(15, 23, 42, 0.04);
+}
+
+.dash-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 0.16s ease;
+  text-align: left;
+}
+
+.dash-nav-btn:hover {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.dash-nav-btn.active {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #ffffff;
+  box-shadow: 0 8px 18px -6px rgba(79, 70, 229, 0.55);
+}
+
+.dash-nav-btn.active .dash-nav-count {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.dash-nav-count {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0.1rem 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.dash-project-preview {
+  background-image:
+    linear-gradient(45deg, rgba(148, 163, 184, 0.09) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 163, 184, 0.09) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.09) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.09) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* ==================== PRO CHECKOUT PAGE (LIGHT / WHITE THEME) ==================== */
+.checkout-shell {
+  background: radial-gradient(circle at 20% 0%, rgba(99, 102, 241, 0.06), transparent 45%),
+              radial-gradient(circle at 90% 90%, rgba(139, 92, 246, 0.05), transparent 45%),
+              #f8fafc;
+  color: #0f172a;
+  min-height: calc(100vh - 64px);
+}
+
+.checkout-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
+}
+
+.checkout-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.7rem;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.checkout-input-wrap:focus-within {
+  background-color: #ffffff;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.checkout-input {
+  width: 100%;
+  background: transparent;
+  color: #0f172a;
+  font-size: 0.875rem;
+  padding: 0.72rem 0.85rem 0.72rem 2.5rem;
+  outline: none;
+}
+
+.checkout-input::placeholder {
+  color: #94a3b8;
+}
+
+.checkout-gw-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 76px;
+  padding: 0.75rem;
+  border-radius: 0.8rem;
+  background-color: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  transition: all 0.16s ease;
+  cursor: pointer;
+}
+
+.checkout-gw-card:hover {
+  border-color: #6366f1;
+  background-color: #f8fafc;
+}
+
+.checkout-gw-card.active {
+  border-color: #6366f1;
+  background-color: rgba(99, 102, 241, 0.06);
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.35), 0 8px 20px -10px rgba(99, 102, 241, 0.35);
+}
+
+/* Dark mode overrides for Checkout */
+html.dark .checkout-shell {
+  background: radial-gradient(circle at 20% 0%, rgba(99, 102, 241, 0.14), transparent 45%),
+              radial-gradient(circle at 90% 90%, rgba(139, 92, 246, 0.10), transparent 45%),
+              #090910;
+  color: #f8fafc;
+}
+
+html.dark .checkout-card {
+  background-color: #11121e;
+  border-color: #23253a;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+}
+
+html.dark .checkout-input-wrap {
+  background-color: #151624;
+  border-color: #262942;
+}
+
+html.dark .checkout-input-wrap:focus-within {
+  background-color: #151624;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+}
+
+html.dark .checkout-input {
+  color: #f1f5f9;
+}
+
+html.dark .checkout-input::placeholder {
+  color: #64748b;
+}
+
+html.dark .checkout-gw-card {
+  background-color: #151624;
+  border-color: #262942;
+}
+
+html.dark .checkout-gw-card:hover {
+  border-color: #4f46e5;
+  background-color: #191b2e;
+}
+
+html.dark .checkout-gw-card.active {
+  border-color: #6366f1;
+  background-color: rgba(99, 102, 241, 0.12);
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.45), 0 10px 22px -10px rgba(99, 102, 241, 0.55);
+}
+
+.checkout-pay-btn {
+  background: linear-gradient(90deg, #5b4df5 0%, #7c5dfa 55%, #5b6cf7 100%);
+  box-shadow: 0 10px 28px -6px rgba(99, 102, 241, 0.65);
+  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.checkout-pay-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px -6px rgba(99, 102, 241, 0.8);
+}
