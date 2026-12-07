@@ -49,6 +49,7 @@ const DEMO_CATALOG = [
 
 router.get('/bootstrap', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const settingsRows = await db.query('SELECT setting_key, setting_value FROM site_settings');
     const settings = {};
     for (const r of settingsRows) settings[r.setting_key] = r.setting_value;

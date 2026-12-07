@@ -1134,6 +1134,25 @@
     loadWorkspaceHistory();
   }
 
+  function applyDefaultSettings(s) {
+    if (!s) return;
+    try {
+      if (sessionStorage.getItem(WS_STORAGE_KEY)) return;
+    } catch {}
+    if (s.default_vector_mode) {
+      state.settings.vector_mode = s.default_vector_mode;
+      if (s.default_vector_mode === 'stock_stroke_only' || s.default_vector_mode === 'color_stroke' || s.default_vector_mode === 'live_sketch') {
+        state.settings.no_fill = true;
+      } else if (s.default_vector_mode === 'stock_line_only' || s.default_vector_mode === 'color_vector') {
+        state.settings.no_fill = false;
+      }
+    }
+    if (s.default_line_style) state.settings.style = s.default_line_style;
+    if (s.default_detail_level) state.settings.detail_level = s.default_detail_level;
+    if (s.default_smoothing) state.settings.smoothing = s.default_smoothing;
+    syncSettingsUI();
+  }
+
   window.StockLineWorkspace = {
     init: initWorkspace,
     uploadFiles,
@@ -1141,5 +1160,6 @@
     openExistingConversion,
     initSliderDrag,
     loadWorkspaceHistory,
+    applyDefaultSettings,
   };
 })();

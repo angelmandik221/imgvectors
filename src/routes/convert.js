@@ -66,10 +66,17 @@ async function checkAccountAccess(req) {
       error: `Payment ${pendingTx.invoice_number} (TrxID: ${pendingTx.transaction_ref}) is pending Admin approval. Once confirmed, you can use this site.`,
     };
   }
+  const freeLimit = Number(req.user.monthly_conversions || 25);
+  const freeUsed = Number(req.user.credits_used_month || 0);
+  if (Number(req.user.plan_id || 1) === 1 && freeUsed < freeLimit) {
+    return { allowed: true };
+  }
   return {
     allowed: false,
     code: 'PAYMENT_REQUIRED',
-    error: 'Please complete your plan payment first. Once Admin confirms your payment, your account will be activated.',
+    error: Number(req.user.plan_id || 1) === 1
+      ? `Starter Free credits (${freeUsed}/${freeLimit}) used up. Please upgrade to a Pro plan to continue.`
+      : 'Please complete your plan payment first. Once Admin confirms your payment, your account will be activated.',
   };
 }
 

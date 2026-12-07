@@ -1766,6 +1766,7 @@
         body: JSON.stringify({ settings: { [k]: v }, categories: { [k]: cat } }),
       });
       showToast(`Saved setting "${k}"`, 'success');
+      window.StockLineApp?.loadBootstrap();
       loadAdminTab('settings');
     });
   }

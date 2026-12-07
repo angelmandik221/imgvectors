@@ -584,25 +584,33 @@
     }
 
     if (!currentUser) {
+      const freePlan = (bootstrapData?.plans || []).find((p) => p.slug === 'free' || Number(p.id) === 1);
+      const freeCredits = Number(freePlan?.monthly_conversions || 25);
       gate.classList.remove('hidden');
       gate.innerHTML = `
         <div class="surface-card p-4 sm:p-5 border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="space-y-1">
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold uppercase tracking-wide">Account &amp; Payment Required</div>
-            <h3 class="font-bold text-sm sm:text-base">Create an account &amp; complete payment first to use the Vectorizer</h3>
-            <p class="text-xs text-muted">Step 1: Choose a plan, enter your Name, Phone, Email, Password &amp; Transaction ID → Step 2: Admin approves → Start converting!</p>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold uppercase tracking-wide">Starter Free Credits • ${freeCredits} Free Vectors</div>
+            <h3 class="font-bold text-sm sm:text-base">Create a free account to get ${freeCredits} Starter Free vector credits</h3>
+            <p class="text-xs text-muted">Register in seconds to convert images to vector using your Starter Free credits, or unlock Pro Studio anytime.</p>
           </div>
           <div class="flex flex-wrap gap-2 shrink-0">
-            <button id="ws-gate-pay-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">Create Account &amp; Pay</button>
+            <button id="ws-gate-register-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">Create Free Account</button>
+            <button id="ws-gate-pay-btn" type="button" class="px-4 py-2 rounded-xl border border-indigo-500/40 text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:bg-indigo-500/10 transition">Go Pro</button>
             <button id="ws-gate-login-btn" type="button" class="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 transition">Sign In</button>
           </div>
         </div>`;
+      document.getElementById('ws-gate-register-btn')?.addEventListener('click', () => openAuthModal('register'));
       document.getElementById('ws-gate-pay-btn')?.addEventListener('click', () => openCheckout(2));
       document.getElementById('ws-gate-login-btn')?.addEventListener('click', () => openAuthModal('login'));
       return;
     }
 
-    const isActivated = currentUser.role === 'admin' || Number(currentUser.plan_id || 1) > 1 || currentUser.account_activated;
+    const hasFreeCredits =
+      Number(currentUser.plan_id || 1) === 1 &&
+      !currentUser.pending_payment &&
+      Number(currentUser.credits_used_month || 0) < Number(currentUser.monthly_conversions || 25);
+    const isActivated = currentUser.role === 'admin' || Number(currentUser.plan_id || 1) > 1 || currentUser.account_activated || hasFreeCredits;
     if (isActivated) {
       gate.classList.add('hidden');
       gate.innerHTML = '';
@@ -646,6 +654,14 @@
     if (s.site_name) {
       const bn = document.getElementById('brand-name');
       if (bn) bn.textContent = s.site_name;
+      document.title = `${s.site_name} — AI Raster to Vector Converter`;
+    }
+    if (s.primary_accent && /^#[0-9a-fA-F]{3,8}$/.test(String(s.primary_accent).trim())) {
+      document.documentElement.style.setProperty('--accent', String(s.primary_accent).trim());
+    }
+    if (s.default_currency && !localStorage.getItem('stockline_currency') && CURRENCY_CONFIG[s.default_currency]) {
+      currentCurrency = s.default_currency;
+      applyCurrencyUI();
     }
     const badgeEl = document.getElementById('brand-badge');
     if (badgeEl) {
@@ -787,6 +803,7 @@
       renderPricing(bootstrapData.plans);
       renderAds(bootstrapData.ads);
       renderGallery(bootstrapData.demos);
+      window.StockLineWorkspace?.applyDefaultSettings?.(s);
       updateWorkspaceAccessGate();
     } catch (err) {
       console.error('Bootstrap failed:', err);
@@ -820,6 +837,7 @@
     setToken(data.token);
     currentUser = data.user;
     updateAuthUI();
+    updateWorkspaceAccessGate();
     document.getElementById('auth-modal')?.classList.add('hidden');
     showToast(`Welcome, ${currentUser.name}!`, 'success');
     if (currentUser.role === 'admin') {

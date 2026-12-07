@@ -130,7 +130,21 @@ async function runTests() {
     body: JSON.stringify({ demoId: 'camera' }),
   });
   assert.strictEqual(allowedAfterApprove.status, 201, 'Approved user should be able to use the site');
-  console.log('✓ First Payment + Create Account → Pending → Admin Approved → Site Access Flow');
+
+  // Starter Free user creates an account and converts immediately using Starter Free credits
+  const freeReg = await api('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Starter Free User', email: 'starterfree@stockline.ai', password: 'FreeUser@123' }),
+  });
+  assert.strictEqual(freeReg.status, 201, 'Starter Free registration should succeed');
+  const freeAllowed = await api('/api/convert/demo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${freeReg.body.token}` },
+    body: JSON.stringify({ demoId: 'camera' }),
+  });
+  assert.strictEqual(freeAllowed.status, 201, 'Starter Free user should convert using free credits after creating account');
+  console.log('✓ First Payment + Create Account → Pending → Admin Approved & Starter Free Credits Flow');
 
   // Temporarily disable require_paid_account so guest engine/batch regression tests can run
   await api('/api/admin/settings', {

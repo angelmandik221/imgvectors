@@ -759,6 +759,7 @@ router.delete('/plans/:id', async (req, res) => {
 // ==================== WEBSITE SETTINGS & USAGE LIMITS ====================
 router.get('/settings', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const rows = await db.query('SELECT * FROM site_settings ORDER BY category, setting_key');
     res.json({ settings: rows });
   } catch (err) {
