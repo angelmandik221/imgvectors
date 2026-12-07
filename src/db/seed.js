@@ -164,14 +164,14 @@ async function seedDatabase() {
     }
   }
 
-  // Upgrade existing seeded limits cleanly so Batch up to 100 images works out of the box
+  // Upgrade only untouched legacy defaults; never overwrite Admin-saved limits or plans
   await db.execute(
-    `UPDATE site_settings SET setting_value = '100' WHERE setting_key = 'max_batch_files' AND CAST(setting_value AS INTEGER) < 100`
+    `UPDATE site_settings SET setting_value = '100' WHERE setting_key = 'max_batch_files' AND setting_value = '10'`
   );
   await db.execute(
-    `UPDATE site_settings SET setting_value = '150' WHERE setting_key = 'guest_daily_limit' AND CAST(setting_value AS INTEGER) < 150`
+    `UPDATE site_settings SET setting_value = '150' WHERE setting_key = 'guest_daily_limit' AND setting_value = '25'`
   );
-  await db.execute(`UPDATE pricing_plans SET max_batch_size = 100 WHERE max_batch_size < 100`);
+  await db.execute(`UPDATE pricing_plans SET max_batch_size = 100 WHERE max_batch_size = 10`);
 
   // 4. Seed AI API providers
   const providers = [
