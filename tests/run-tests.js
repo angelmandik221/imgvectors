@@ -8,6 +8,7 @@ const sharp = require('sharp');
 process.env.PORT = '3199';
 process.env.DB_CLIENT = 'sqlite';
 process.env.SQLITE_PATH = './data/test-stockline.db';
+process.env.STOCKLINE_SKIP_AUTOSTART = '1';
 
 const { startServer } = require('../server');
 

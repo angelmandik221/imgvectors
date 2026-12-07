@@ -82,7 +82,8 @@ async function startServer() {
   startCleanupScheduler();
 }
 
-if (require.main === module) {
+// Auto-start when run directly OR when required by Hostinger/Passenger, unless skipped by test runner
+if (process.env.STOCKLINE_SKIP_AUTOSTART !== '1') {
   startServer().catch((err) => {
     console.error('Fatal startup error:', err);
     process.exit(1);
