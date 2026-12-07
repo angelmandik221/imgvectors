@@ -709,6 +709,28 @@
             });
           });
         }
+        const mobileNavEl = document.getElementById('mobile-nav');
+        const mobileAdminBtn = document.getElementById('mobile-admin-btn');
+        if (mobileNavEl && Array.isArray(items)) {
+          const activeItems = items.filter((it) => it && it.enabled !== false && it.label);
+          const mobileHtml = activeItems.map((it) => {
+            const target = String(it.target || 'home').trim();
+            if (target === 'external' || /^https?:\/\//i.test(String(it.url || ''))) {
+              return `<a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium">${escapeHtml(it.label)}</a>`;
+            }
+            return `<button data-nav="${escapeHtml(target)}" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium">${escapeHtml(it.label)}</button>`;
+          }).join('');
+          mobileNavEl.innerHTML = mobileHtml;
+          if (mobileAdminBtn) mobileNavEl.appendChild(mobileAdminBtn);
+          mobileNavEl.querySelectorAll('[data-nav]').forEach((el) => {
+            if (el === mobileAdminBtn) return;
+            el.addEventListener('click', (e) => {
+              e.preventDefault();
+              navigate(el.getAttribute('data-nav'));
+              mobileNavEl.classList.add('hidden');
+            });
+          });
+        }
       } catch {}
     }
 

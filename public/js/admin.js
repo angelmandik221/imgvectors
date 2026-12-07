@@ -1185,9 +1185,13 @@
   async function renderPlans(panel) {
     const [{ plans }, settingsRes] = await Promise.all([
       request('/api/admin/plans'),
-      request('/api/admin/settings').catch(() => ({ settings: {} })),
+      request('/api/admin/settings').catch(() => ({ settings: [] })),
     ]);
-    const pricingSectionOn = settingsRes?.settings?.show_pricing_section !== 'false';
+    const settingsMap = {};
+    for (const row of (Array.isArray(settingsRes?.settings) ? settingsRes.settings : [])) {
+      settingsMap[row.setting_key] = row.setting_value;
+    }
+    const pricingSectionOn = settingsMap.show_pricing_section !== 'false';
     panel.innerHTML = `
       <div class="surface-card p-5 space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -2429,7 +2433,12 @@
 
   async function renderAppearance(panel) {
     const { settings } = await request('/api/admin/settings');
-    const s = settings || {};
+    const s = {};
+    if (Array.isArray(settings)) {
+      for (const row of settings) s[row.setting_key] = row.setting_value;
+    } else if (settings && typeof settings === 'object') {
+      Object.assign(s, settings);
+    }
     const headerItems = parseMenuJson(s.header_menu_json, DEFAULT_HEADER_MENU);
     const footerItems = parseMenuJson(s.footer_links_json, DEFAULT_FOOTER_LINKS);
     const footerVisible = s.footer_visible !== 'false';
