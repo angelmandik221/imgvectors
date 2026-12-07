@@ -22,10 +22,6 @@ async function startServer() {
     fs.mkdirSync(dir, { recursive: true });
   });
 
-  await initDatabase();
-  await seedDatabase();
-  startCleanupScheduler();
-
   const app = express();
 
   app.use(
@@ -74,9 +70,16 @@ async function startServer() {
     res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
   });
 
-  app.listen(config.port, () => {
-    console.log(`StockLine AI running at http://localhost:${config.port}`);
+  await new Promise((resolve) => {
+    app.listen(config.port, () => {
+      console.log(`StockLine AI running at http://localhost:${config.port}`);
+      resolve();
+    });
   });
+
+  await initDatabase();
+  await seedDatabase();
+  startCleanupScheduler();
 }
 
 if (require.main === module) {
