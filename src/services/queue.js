@@ -70,6 +70,12 @@ class VectorJobQueue {
     };
 
     try {
+      const artboardRows = await db.query(
+        `SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'artboard_%'`
+      );
+      const abMap = {};
+      for (const r of artboardRows) abMap[r.setting_key] = r.setting_value;
+
       const result = await convertRasterToVector({
         inputPath,
         outputSvgPath,
@@ -83,9 +89,20 @@ class VectorJobQueue {
           background: row.background,
           line_color: row.line_color,
           vector_quality: row.vector_quality,
+          auto_upscale: row.auto_upscale !== undefined ? Boolean(row.auto_upscale) : true,
           smoothing: row.smoothing,
           corner_style: row.corner_style || 'balanced',
           bg_removal: Boolean(row.bg_removal),
+          artboard: {
+            enabled: abMap.artboard_enabled === 'true',
+            mode: (row.artboard_mode && row.artboard_mode !== 'automatic')
+              ? row.artboard_mode
+              : (abMap.artboard_mode || 'automatic'),
+            minWidth: abMap.artboard_min_width || '5000',
+            minHeight: abMap.artboard_min_height || '300',
+            presets: abMap.artboard_presets || '11000x6000,5000x5000,5000x3200,9000x3500,11000x3500,10000x4000',
+            paddingPx: abMap.artboard_padding_px || '300',
+          },
         },
         onProgress,
       });

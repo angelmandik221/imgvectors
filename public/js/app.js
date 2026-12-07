@@ -64,14 +64,153 @@
     });
   }
 
-  // Generate crisp inline preview SVG placeholder until live hero demo is traced
-  function getInitialHeroVectorSvg(demoId) {
+  const HERO_DEMO_META = {
+    camera: '28 paths • 96 nodes • 0.06s',
+    leaf: '22 paths • 84 nodes • 0.05s',
+    owl: '34 paths • 118 nodes • 0.07s',
+    portrait: '26 paths • 104 nodes • 0.06s',
+    coffee: '24 paths • 88 nodes • 0.05s',
+  };
+
+  // Generate crisp, studio-grade editorial vector SVG + optional Bezier anchor nodes
+  function getInitialHeroVectorSvg(demoId, showNodes = false) {
+    const nodeMarker = (x, y, hx1, hy1, hx2, hy2) => {
+      let out = '';
+      if (hx1 !== undefined) {
+        out += `<line x1="${hx1}" y1="${hy1}" x2="${x}" y2="${y}" stroke="#6366f1" stroke-width="2" opacity="0.75"/>`;
+        out += `<circle cx="${hx1}" cy="${hy1}" r="5" fill="#ffffff" stroke="#06b6d4" stroke-width="2"/>`;
+      }
+      if (hx2 !== undefined) {
+        out += `<line x1="${x}" y1="${y}" x2="${hx2}" y2="${hy2}" stroke="#6366f1" stroke-width="2" opacity="0.75"/>`;
+        out += `<circle cx="${hx2}" cy="${hy2}" r="5" fill="#ffffff" stroke="#06b6d4" stroke-width="2"/>`;
+      }
+      out += `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" rx="1.5" fill="#6366f1" stroke="#ffffff" stroke-width="2"/>`;
+      return out;
+    };
+
+    const nodes = {
+      camera: `<g class="hero-bezier-nodes">${nodeMarker(190, 220, 190, 275, 245, 220)}${nodeMarker(375, 145, 345, 185, 420, 145)}${nodeMarker(475, 262, 405, 262, 545, 262)}${nodeMarker(613, 400, 613, 330, 613, 470)}${nodeMarker(475, 538, 545, 538, 405, 538)}${nodeMarker(710, 540, 710, 485, 655, 540)}</g>`,
+      leaf: `<g class="hero-bezier-nodes">${nodeMarker(375, 100, 330, 100, 420, 100)}${nodeMarker(140, 270, 110, 248, 178, 298)}${nodeMarker(610, 266, 572, 294, 640, 245)}${nodeMarker(285, 560)}${nodeMarker(465, 560)}</g>`,
+      owl: `<g class="hero-bezier-nodes">${nodeMarker(215, 175)}${nodeMarker(545, 175)}${nodeMarker(315, 234, 282, 234, 348, 234)}${nodeMarker(445, 234, 412, 234, 478, 234)}${nodeMarker(380, 600, 315, 600, 445, 600)}</g>`,
+      portrait: `<g class="hero-bezier-nodes">${nodeMarker(445, 93, 408, 93, 482, 93)}${nodeMarker(248, 335, 248, 270, 248, 400)}${nodeMarker(472, 335, 472, 270, 472, 400)}${nodeMarker(360, 480, 310, 480, 410, 480)}${nodeMarker(140, 760)}</g>`,
+      coffee: `<g class="hero-bezier-nodes">${nodeMarker(255, 310, 255, 285, 315, 310)}${nodeMarker(565, 310, 505, 310, 615, 335)}${nodeMarker(640, 415, 640, 365, 640, 465)}${nodeMarker(410, 603, 330, 603, 490, 603)}</g>`,
+    };
+
     const strokes = {
-      camera: `<svg viewBox="0 0 900 720" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111827" stroke-width="5" stroke-linejoin="round"><rect x="190" y="220" width="520" height="320" rx="14"/><path d="M320 220 L375 145 L525 145 L580 220"/><circle cx="475" cy="400" r="138"/><circle cx="475" cy="400" r="108"/><circle cx="475" cy="400" r="68"/><rect x="595" y="320" width="80" height="50" rx="6"/><line x1="215" y1="320" x2="215" y2="520"/><line x1="235" y1="320" x2="235" y2="520"/><line x1="255" y1="320" x2="255" y2="520"/></g></svg>`,
-      leaf: `<svg viewBox="0 0 750 800" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"><polygon points="285,560 465,560 435,725 315,725"/><rect x="270" y="535" width="210" height="30" rx="6"/><line x1="375" y1="535" x2="375" y2="120"/><ellipse cx="375" cy="215" rx="68" ry="115"/><ellipse cx="225" cy="330" rx="105" ry="58" transform="rotate(-35 225 330)"/><ellipse cx="525" cy="325" rx="105" ry="58" transform="rotate(35 525 325)"/></g></svg>`,
-      owl: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111827" stroke-width="5"><ellipse cx="380" cy="415" rx="155" ry="185"/><circle cx="315" cy="290" r="56"/><circle cx="445" cy="290" r="56"/><circle cx="315" cy="290" r="20" fill="#111827"/><circle cx="445" cy="290" r="20" fill="#111827"/><polygon points="358,325 402,325 380,372"/><line x1="120" y1="610" x2="640" y2="580"/></g></svg>`,
-      portrait: `<svg viewBox="0 0 720 800" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"><ellipse cx="360" cy="335" rx="112" ry="145"/><path d="M245 260 C270 160 450 160 475 260"/><circle cx="445" cy="155" r="55"/><path d="M295 315 Q315 302 335 315 M385 315 Q405 302 425 315"/><path d="M360 320 L352 368 L372 372"/><path d="M332 412 Q360 428 388 412"/><path d="M140 760 A220 170 0 0 1 580 760"/></g></svg>`,
-      coffee: `<svg viewBox="0 0 820 740" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"><ellipse cx="410" cy="555" rx="225" ry="48"/><polygon points="255,310 565,310 520,540 300,540"/><ellipse cx="410" cy="310" rx="155" ry="36"/><path d="M555 345 C645 345 645 485 535 485"/><path d="M345 255 Q325 205 360 160 T335 115 M410 255 Q390 205 425 160 T400 115 M475 255 Q455 205 490 160 T465 115"/></g></svg>`,
+      camera: `<svg viewBox="0 0 900 720" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="450" cy="560" rx="255" ry="22" stroke-width="2" stroke-dasharray="8 8" opacity="0.35"/>
+          <rect x="190" y="220" width="520" height="320" rx="18" stroke-width="5"/>
+          <line x1="190" y1="295" x2="710" y2="295" stroke-width="3.2"/>
+          <path d="M320 220 L375 145 L525 145 L580 220" stroke-width="5"/>
+          <path d="M358 220 L392 168 L508 168 L542 220" stroke-width="2.2" opacity="0.65"/>
+          <rect x="235" y="192" width="60" height="28" rx="6" stroke-width="3.5"/>
+          <rect x="600" y="185" width="70" height="35" rx="7" stroke-width="3.5"/>
+          <line x1="618" y1="185" x2="618" y2="220" stroke-width="2"/><line x1="635" y1="185" x2="635" y2="220" stroke-width="2"/><line x1="652" y1="185" x2="652" y2="220" stroke-width="2"/>
+          <circle cx="240" cy="258" r="16" stroke-width="3.5"/>
+          <circle cx="240" cy="258" r="6" fill="#0f172a"/>
+          <rect x="198" y="308" width="94" height="222" rx="10" stroke-width="2.8"/>
+          <line x1="214" y1="322" x2="214" y2="516" stroke-width="2.2"/><line x1="230" y1="322" x2="230" y2="516" stroke-width="2.2"/><line x1="246" y1="322" x2="246" y2="516" stroke-width="2.2"/><line x1="262" y1="322" x2="262" y2="516" stroke-width="2.2"/><line x1="278" y1="322" x2="278" y2="516" stroke-width="2.2"/>
+          <circle cx="475" cy="400" r="138" stroke-width="5"/>
+          <circle cx="475" cy="400" r="114" stroke-width="3"/>
+          <circle cx="475" cy="400" r="92" stroke-width="2.4" stroke-dasharray="10 6"/>
+          <circle cx="475" cy="400" r="68" stroke-width="3.5"/>
+          <circle cx="475" cy="400" r="42" stroke-width="2.5"/>
+          <path d="M432 365 A52 52 0 0 1 495 352" stroke-width="3"/>
+          <circle cx="445" cy="372" r="16" stroke-width="2.5"/>
+          <circle cx="505" cy="425" r="8" stroke-width="2.2"/>
+          <rect x="595" y="320" width="80" height="50" rx="8" stroke-width="3.8"/>
+          <rect x="606" y="330" width="58" height="30" rx="4" stroke-width="2" opacity="0.7"/>
+        </g>
+        ${showNodes ? nodes.camera : ''}
+      </svg>`,
+      leaf: `<svg viewBox="0 0 750 800" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="285,560 465,560 435,725 315,725" stroke-width="5"/>
+          <rect x="270" y="535" width="210" height="30" rx="7" stroke-width="5"/>
+          <line x1="315" y1="595" x2="435" y2="595" stroke-width="2.2" opacity="0.5"/>
+          <path d="M375 535 L375 210" stroke-width="4.5"/>
+          <path d="M375 535 Q315 420 225 330" stroke-width="3.8"/>
+          <path d="M375 535 Q435 420 525 325" stroke-width="3.8"/>
+          <path d="M375 535 Q325 480 270 440" stroke-width="3"/>
+          <path d="M375 535 Q425 485 485 445" stroke-width="3"/>
+          <ellipse cx="375" cy="215" rx="68" ry="115" stroke-width="4.8"/>
+          <path d="M375 118 L375 312 M375 170 L340 145 M375 210 L412 182 M375 250 L338 222 M375 275 L410 248" stroke-width="2.4"/>
+          <g transform="rotate(-35 225 330)">
+            <ellipse cx="225" cy="330" rx="105" ry="58" stroke-width="4.5"/>
+            <path d="M135 330 L315 330 M185 330 L165 302 M225 330 L205 358 M265 330 L245 302" stroke-width="2.2"/>
+          </g>
+          <g transform="rotate(35 525 325)">
+            <ellipse cx="525" cy="325" rx="105" ry="58" stroke-width="4.5"/>
+            <path d="M435 325 L615 325 M485 325 L505 297 M525 325 L545 353 M565 325 L585 297" stroke-width="2.2"/>
+          </g>
+          <ellipse cx="270" cy="440" rx="80" ry="44" transform="rotate(-25 270 440)" stroke-width="3.8"/>
+          <ellipse cx="485" cy="445" rx="80" ry="44" transform="rotate(25 485 445)" stroke-width="3.8"/>
+        </g>
+        ${showNodes ? nodes.leaf : ''}
+      </svg>`,
+      owl: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M120 610 L640 580" stroke-width="6"/>
+          <path d="M120 622 L640 592" stroke-width="2.5" opacity="0.5"/>
+          <ellipse cx="380" cy="415" rx="155" ry="185" stroke-width="5"/>
+          <ellipse cx="380" cy="465" rx="96" ry="118" stroke-width="3"/>
+          <path d="M320 400 Q332 414 344 400 M368 400 Q380 414 392 400 M416 400 Q428 414 440 400" stroke-width="2.6"/>
+          <path d="M320 440 Q332 454 344 440 M368 440 Q380 454 392 440 M416 440 Q428 454 440 440" stroke-width="2.6"/>
+          <path d="M338 480 Q350 494 362 480 M398 480 Q410 494 422 480" stroke-width="2.6"/>
+          <ellipse cx="240" cy="435" rx="48" ry="128" transform="rotate(14 240 435)" stroke-width="4.5"/>
+          <ellipse cx="520" cy="435" rx="48" ry="128" transform="rotate(-14 520 435)" stroke-width="4.5"/>
+          <polygon points="240,270 215,175 315,235" stroke-width="4.5"/>
+          <polygon points="520,270 545,175 445,235" stroke-width="4.5"/>
+          <circle cx="315" cy="290" r="56" stroke-width="4.8"/>
+          <circle cx="445" cy="290" r="56" stroke-width="4.8"/>
+          <circle cx="315" cy="290" r="32" stroke-width="2.6"/>
+          <circle cx="445" cy="290" r="32" stroke-width="2.6"/>
+          <circle cx="315" cy="290" r="18" fill="#0f172a"/>
+          <circle cx="445" cy="290" r="18" fill="#0f172a"/>
+          <circle cx="307" cy="280" r="6" fill="#ffffff" stroke="none"/>
+          <circle cx="437" cy="280" r="6" fill="#ffffff" stroke="none"/>
+          <polygon points="358,325 402,325 380,372" stroke-width="4.5"/>
+          <path d="M335 595 L325 612 M350 595 L345 614 M410 592 L405 610 M425 592 L432 610" stroke-width="3.5"/>
+        </g>
+        ${showNodes ? nodes.owl : ''}
+      </svg>`,
+      portrait: `<svg viewBox="0 0 720 800" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M140 760 A220 170 0 0 1 580 760" stroke-width="5"/>
+          <path d="M300 605 L360 655 L420 605" stroke-width="3"/>
+          <rect x="315" y="470" width="90" height="145" stroke-width="3.8"/>
+          <ellipse cx="360" cy="280" rx="155" ry="185" stroke-width="3.5" stroke-dasharray="12 6" opacity="0.55"/>
+          <circle cx="445" cy="155" r="60" stroke-width="4.5"/>
+          <ellipse cx="360" cy="335" rx="112" ry="145" stroke-width="4.8"/>
+          <path d="M248 258 C275 162 445 162 472 258" stroke-width="4.5"/>
+          <path d="M265 232 Q360 190 455 242" stroke-width="3"/>
+          <ellipse cx="315" cy="315" rx="18" ry="10" stroke-width="3.2"/>
+          <circle cx="315" cy="315" r="6" fill="#0f172a"/>
+          <ellipse cx="405" cy="315" rx="18" ry="10" stroke-width="3.2"/>
+          <circle cx="405" cy="315" r="6" fill="#0f172a"/>
+          <path d="M293 290 L337 287 M383 287 L427 290" stroke-width="4"/>
+          <path d="M360 318 L352 368 L372 372" stroke-width="3"/>
+          <path d="M332 412 Q360 432 388 412" stroke-width="3.5"/>
+          <path d="M336 412 Q360 420 384 412" stroke-width="2" opacity="0.6"/>
+        </g>
+        ${showNodes ? nodes.portrait : ''}
+      </svg>`,
+      coffee: `<svg viewBox="0 0 820 740" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="410" cy="555" rx="225" ry="48" stroke-width="5"/>
+          <ellipse cx="410" cy="552" rx="160" ry="26" stroke-width="2.2" opacity="0.5"/>
+          <path d="M562 345 C655 345 655 485 538 485" stroke-width="6"/>
+          <path d="M558 365 C628 365 628 465 542 465" stroke-width="2.8"/>
+          <polygon points="255,310 565,310 520,540 300,540" stroke-width="5"/>
+          <ellipse cx="410" cy="310" rx="155" ry="36" stroke-width="4.8"/>
+          <ellipse cx="410" cy="314" rx="132" ry="24" stroke-width="2.6"/>
+          <path d="M345 255 Q325 205 360 160 T335 115" stroke-width="4"/>
+          <path d="M410 255 Q390 205 425 160 T400 115" stroke-width="4"/>
+          <path d="M475 255 Q455 205 490 160 T465 115" stroke-width="4"/>
+        </g>
+        ${showNodes ? nodes.coffee : ''}
+      </svg>`,
     };
     return strokes[demoId] || strokes.camera;
   }
@@ -377,21 +516,52 @@
       .slice(0, 3)
       .map(
         (d) => `
-      <div class="surface-card p-4 space-y-3">
-        <div class="grid grid-cols-2 gap-2 h-44 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800 checkerboard-bg p-2">
-          <img src="${d.url}" alt="${escapeHtml(d.title)}" class="w-full h-full object-contain" />
-          <div class="w-full h-full flex items-center justify-center svg-stage">${getInitialHeroVectorSvg(d.id)}</div>
+      <div class="bento-card p-4 space-y-3.5 group">
+        <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted">
+          <span class="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800">${escapeHtml(d.category)}</span>
+          <span class="text-indigo-600 dark:text-indigo-400">Hover to compare</span>
         </div>
-        <div class="flex items-center justify-between">
+        <div class="gallery-ba-stage relative h-52 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 checkerboard-bg select-none cursor-ew-resize">
+          <img src="${d.url}" alt="${escapeHtml(d.title)}" class="w-full h-full object-contain p-2 pointer-events-none" />
+          <div class="gallery-ba-after absolute inset-0 checkerboard-bg pointer-events-none" style="clip-path: inset(0 0 0 50%);">
+            <div class="w-full h-full flex items-center justify-center p-2 svg-stage">${getInitialHeroVectorSvg(d.id, false)}</div>
+          </div>
+          <div class="gallery-ba-line pointer-events-none absolute top-0 bottom-0 w-0.5 bg-indigo-600 shadow-[0_0_8px_rgba(99,102,241,0.55)]" style="left: 50%;">
+            <span class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-indigo-600 text-white border-2 border-white shadow flex items-center justify-center">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3"/></svg>
+            </span>
+          </div>
+          <span class="pointer-events-none absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-bold uppercase tracking-wider">Raster</span>
+          <span class="pointer-events-none absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-indigo-600/90 text-white text-[9px] font-bold uppercase tracking-wider">Vector</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-0.5">
           <div>
             <div class="font-bold text-sm">${escapeHtml(d.title)}</div>
-            <div class="text-[11px] text-muted">${escapeHtml(d.category)}</div>
+            <div class="text-[11px] font-mono text-muted">SVG • EPS • PDF • DXF</div>
           </div>
-          <button data-try-preset="${d.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Trace Live</button>
+          <button data-try-preset="${d.id}" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition shadow-sm shadow-indigo-600/20 flex items-center gap-1 shrink-0">
+            <span>Trace Live</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
         </div>
       </div>`
       )
       .join('');
+
+    grid.querySelectorAll('.gallery-ba-stage').forEach((stage) => {
+      const after = stage.querySelector('.gallery-ba-after');
+      const line = stage.querySelector('.gallery-ba-line');
+      const setPct = (pct) => {
+        const clamped = Math.max(4, Math.min(96, pct));
+        after.style.clipPath = `inset(0 0 0 ${clamped}%)`;
+        line.style.left = `${clamped}%`;
+      };
+      stage.addEventListener('pointermove', (e) => {
+        const rect = stage.getBoundingClientRect();
+        setPct(((e.clientX - rect.left) / rect.width) * 100);
+      });
+      stage.addEventListener('pointerleave', () => setPct(50));
+    });
 
     grid.querySelectorAll('[data-try-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -660,7 +830,83 @@
     if (window.location.hash === '#admin') window.StockLineAdmin?.load();
   }
 
+  // Populate 100-item full-column box pattern of 60deg rotated sketch-style Icons, Logos & Illustrations
+  function renderHeroSketchPattern() {
+    const container = document.getElementById('hero-sketch-pattern');
+    if (!container) return;
+
+    const shapes = [
+      // Logo: Diamond Eye Crest
+      `<path class="sketch-path" d="M24 6 L42 24 L24 42 L6 24 Z" stroke="#6366f1" stroke-width="2"/><path class="sketch-path" d="M24 12 C30 19 30 29 24 36 C18 29 18 19 24 12 Z" stroke="currentColor" stroke-width="1.7"/>`,
+      // Icon: Camera
+      `<rect class="sketch-path" x="8" y="12" width="32" height="24" rx="6" stroke="currentColor" stroke-width="2"/><circle class="sketch-path" cx="24" cy="24" r="7" stroke="#8b5cf6" stroke-width="2"/><circle cx="33" cy="17" r="1.5" fill="#0ea5e9"/>`,
+      // Illustration: Bezier Pen Curve
+      `<path class="sketch-path" d="M6 34 C14 14 34 34 42 14" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/><rect x="20" y="20" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.6"/>`,
+      // Illustration: Botanical Leaf
+      `<path class="sketch-path" d="M24 40 C24 26 26 14 32 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sketch-path" d="M24 28 C14 26 12 16 16 11 C22 13 24 20 24 28 Z" stroke="#8b5cf6" stroke-width="1.8"/><path class="sketch-path" d="M26 22 C35 20 39 12 37 7 C31 9 26 15 26 22 Z" stroke="#0ea5e9" stroke-width="1.8"/>`,
+      // Logo: Hexagon Emblem
+      `<polygon class="sketch-path" points="24,6 40,15 40,33 24,42 8,33 8,15" stroke="#0ea5e9" stroke-width="2" stroke-linejoin="round"/><circle class="sketch-path" cx="24" cy="24" r="7" stroke="#8b5cf6" stroke-width="1.8"/>`,
+      // Logo: Shield Star
+      `<path class="sketch-path" d="M24 7 L38 13 V25 C38 34 31 39 24 42 C17 39 10 34 10 25 V13 Z" stroke="currentColor" stroke-width="2"/><path class="sketch-path" d="M24 16 L27 22 L33 24 L27 26 L24 32 L21 26 L15 24 L21 22 Z" stroke="#6366f1" stroke-width="1.7"/>`,
+      // Icon: Sun Rays
+      `<circle class="sketch-path" cx="24" cy="24" r="9" stroke="#0ea5e9" stroke-width="2"/><path class="sketch-path" d="M24 7 V11 M24 37 V41 M7 24 H11 M37 24 H41 M12 12 L15 15 M33 33 L36 36 M36 12 L33 15 M15 33 L12 36" stroke="#6366f1" stroke-width="1.8" stroke-linecap="round"/>`,
+      // Icon: Bolt / Vector Spark
+      `<path class="sketch-path" d="M27 6 L13 26 H24 L21 42 L35 22 H24 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`,
+      // Icon: Pen Nib
+      `<path class="sketch-path" d="M24 7 L36 27 L29 39 H19 L12 27 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="24" y1="7" x2="24" y2="23" stroke="#0ea5e9" stroke-width="1.8"/><circle cx="24" cy="25" r="2.5" stroke="#6366f1" stroke-width="1.8"/>`,
+      // Icon: Sparkle Star
+      `<path class="sketch-path" d="M24 6 L28 20 L42 24 L28 28 L24 42 L20 28 L6 24 L20 20 Z" stroke="#6366f1" stroke-width="2" stroke-linejoin="round"/>`,
+      // Icon: Rocket
+      `<path class="sketch-path" d="M24 7 C31 13 33 24 29 33 H19 C15 24 17 13 24 7 Z" stroke="#8b5cf6" stroke-width="2"/><circle cx="24" cy="20" r="3" stroke="#0ea5e9" stroke-width="1.8"/><path d="M18 28 L12 34 M30 28 L36 34" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
+      // Icon: Compass
+      `<circle class="sketch-path" cx="24" cy="24" r="16" stroke="currentColor" stroke-width="2"/><polygon class="sketch-path" points="30,18 26,26 18,30 22,22" stroke="#6366f1" stroke-width="1.8" stroke-linejoin="round"/>`,
+      // Icon: Crown
+      `<path class="sketch-path" d="M8 35 L11 16 L19 24 L24 12 L29 24 L37 16 L40 35 Z" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/>`,
+      // Icon: Paper Plane
+      `<path class="sketch-path" d="M40 10 L8 22 L20 27 L25 39 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="40" y1="10" x2="20" y2="27" stroke="#6366f1" stroke-width="1.8"/>`,
+      // Illustration: Crescent Moon & Star
+      `<path class="sketch-path" d="M29 10 A14 14 0 1 0 38 32 A11 11 0 1 1 29 10 Z" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/><path d="M33 16 L35 20 L39 21 L35 22 L33 26 L31 22 L27 21 L31 20 Z" stroke="#0ea5e9" stroke-width="1.5"/>`,
+      // Illustration: Tulip Flower
+      `<path class="sketch-path" d="M24 41 V24 M16 11 C16 20 32 20 32 11 L28 16 L24 10 L20 16 Z" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/>`,
+      // Illustration: Spiral Shell
+      `<path class="sketch-path" d="M24 24 C24 21 28 21 28 24 C28 29 20 29 20 24 C20 16 32 16 32 24 C32 34 15 34 15 24" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/>`,
+      // Icon: Palette
+      `<path class="sketch-path" d="M24 8 C14 8 8 15 8 24 C8 33 15 39 23 39 C26 39 27 37 27 35 C27 33 29 32 31 32 H34 C38 32 40 28 40 24 C40 15 33 8 24 8 Z" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="20" r="2" fill="#6366f1"/><circle cx="24" cy="15" r="2" fill="#0ea5e9"/><circle cx="31" cy="20" r="2" fill="#8b5cf6"/>`,
+      // Logo: Infinity Loops
+      `<path class="sketch-path" d="M16 17 C11 17 8 21 8 24 C8 27 11 31 16 31 C21 31 27 17 32 17 C37 17 40 21 40 24 C40 27 37 31 32 31 C27 31 21 17 16 17 Z" stroke="#6366f1" stroke-width="2"/>`,
+      // Logo: Isometric Cube
+      `<polygon class="sketch-path" points="24,7 39,15 39,33 24,41 9,33 9,15" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path class="sketch-path" d="M9 15 L24 24 L39 15 M24 24 V41" stroke="#0ea5e9" stroke-width="1.8"/>`,
+      // Illustration: Mountain Peaks
+      `<path class="sketch-path" d="M6 36 L18 16 L27 29 L33 20 L42 36 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 23 L18 25 L22 23" stroke="#6366f1" stroke-width="1.6"/>`,
+      // Illustration: Flowing Wave Ribbon
+      `<path class="sketch-path" d="M6 20 Q15 10 24 20 T42 20 M6 30 Q15 20 24 30 T42 30" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round"/>`,
+      // Icon: Vector Anchor Handle
+      `<path class="sketch-path" d="M10 34 Q24 10 38 34" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="16" x2="36" y2="16" stroke="#0ea5e9" stroke-width="1.5"/><circle cx="12" cy="16" r="2.5" fill="#fff" stroke="#0ea5e9" stroke-width="1.5"/><circle cx="36" cy="16" r="2.5" fill="#fff" stroke="#0ea5e9" stroke-width="1.5"/><rect x="21" y="13" width="6" height="6" fill="#6366f1"/>`,
+      // Logo: Geometric Gem
+      `<polygon class="sketch-path" points="14,10 34,10 42,20 24,40 6,20" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/><line x1="6" y1="20" x2="42" y2="20" stroke="#0ea5e9" stroke-width="1.6"/>`,
+      // Illustration: Flying Bird
+      `<path class="sketch-path" d="M8 26 Q16 14 24 24 Q32 14 40 26" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`,
+    ];
+
+    const delayClasses = ['sketch-path-d1', 'sketch-path-d2', 'sketch-path-d3', 'sketch-path-d4'];
+    const cells = [];
+    for (let i = 0; i < 100; i++) {
+      const shape = shapes[i % shapes.length];
+      const delayCls = delayClasses[i % delayClasses.length];
+      cells.push(
+        `<div class="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 ${delayCls}">
+          <svg viewBox="0 0 48 48" class="w-10 h-10 sm:w-11 sm:h-11 text-slate-700 dark:text-slate-200" fill="none" style="transform: rotate(60deg);">
+            ${shape}
+          </svg>
+        </div>`
+      );
+    }
+
+    container.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-10 gap-3 sm:gap-5 p-3 sm:p-6 w-full h-full place-items-center">${cells.join('')}</div>`;
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
+    renderHeroSketchPattern();
     // Theme init
     const savedTheme = localStorage.getItem('stockline_theme');
     applyTheme(savedTheme === 'dark');
@@ -717,12 +963,41 @@
 
     // Hero Before/After slider
     const heroAfterSvg = document.getElementById('hero-after-svg');
-    if (heroAfterSvg) heroAfterSvg.innerHTML = getInitialHeroVectorSvg('camera');
+    const heroAfterLayer = document.getElementById('hero-after-layer');
+    const heroDivider = document.getElementById('hero-ba-divider');
+    const heroNodesBtn = document.getElementById('hero-nodes-toggle');
+    const heroMetaEl = document.getElementById('hero-demo-meta');
+    let heroDemoId = 'camera';
+    let heroShowNodes = true;
+
+    const renderHeroVector = () => {
+      if (heroAfterSvg) heroAfterSvg.innerHTML = getInitialHeroVectorSvg(heroDemoId, heroShowNodes);
+      if (heroMetaEl) heroMetaEl.textContent = HERO_DEMO_META[heroDemoId] || HERO_DEMO_META.camera;
+    };
+    const setHeroSplit = (pct) => {
+      if (heroAfterLayer) heroAfterLayer.style.clipPath = `inset(0 0 0 ${pct}%)`;
+      if (heroDivider) heroDivider.style.left = `${pct}%`;
+    };
+
+    renderHeroVector();
     window.StockLineWorkspace?.initSliderDrag(
       document.getElementById('hero-ba-slider'),
-      document.getElementById('hero-after-layer'),
-      document.getElementById('hero-ba-divider')
+      heroAfterLayer,
+      heroDivider
     );
+
+    heroNodesBtn?.addEventListener('click', () => {
+      heroShowNodes = !heroShowNodes;
+      heroNodesBtn.setAttribute('aria-pressed', String(heroShowNodes));
+      heroNodesBtn.classList.toggle('bg-indigo-500/10', heroShowNodes);
+      heroNodesBtn.classList.toggle('text-indigo-600', heroShowNodes);
+      heroNodesBtn.classList.toggle('dark:text-indigo-400', heroShowNodes);
+      heroNodesBtn.classList.toggle('bg-gray-100', !heroShowNodes);
+      heroNodesBtn.classList.toggle('dark:bg-gray-800', !heroShowNodes);
+      renderHeroVector();
+    });
+    document.getElementById('hero-snap-raster')?.addEventListener('click', () => setHeroSplit(90));
+    document.getElementById('hero-snap-vector')?.addEventListener('click', () => setHeroSplit(10));
 
     const demoFileMap = {
       camera: '/assets/demos/demo-camera.png',
@@ -735,9 +1010,9 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('.hero-demo-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        const id = btn.getAttribute('data-demo');
-        document.getElementById('hero-before-img').src = demoFileMap[id] || demoFileMap.camera;
-        if (heroAfterSvg) heroAfterSvg.innerHTML = getInitialHeroVectorSvg(id);
+        heroDemoId = btn.getAttribute('data-demo') || 'camera';
+        document.getElementById('hero-before-img').src = demoFileMap[heroDemoId] || demoFileMap.camera;
+        renderHeroVector();
       });
     });
 

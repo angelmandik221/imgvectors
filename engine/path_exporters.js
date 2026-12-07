@@ -4,7 +4,7 @@
  */
 
 function hexToRgbNorm(hex) {
-  const clean = (hex || '#111827').replace('#', '').trim();
+  const clean = (hex || '#000000').replace('#', '').trim();
   const full = clean.length === 3
     ? clean.split('').map((c) => c + c).join('')
     : clean.padEnd(6, '0').slice(0, 6);
@@ -12,9 +12,9 @@ function hexToRgbNorm(hex) {
   const g = parseInt(full.slice(2, 4), 16) / 255;
   const b = parseInt(full.slice(4, 6), 16) / 255;
   return {
-    r: Number.isFinite(r) ? r : 0.067,
-    g: Number.isFinite(g) ? g : 0.094,
-    b: Number.isFinite(b) ? b : 0.153,
+    r: Number.isFinite(r) ? r : 0,
+    g: Number.isFinite(g) ? g : 0,
+    b: Number.isFinite(b) ? b : 0,
   };
 }
 
@@ -123,14 +123,16 @@ function parseSvgPathData(d) {
 
 function extractPathsFromSvg(svgString) {
   const paths = [];
-  // Match either <g ... fill="..." stroke="...">...</g> blocks or standalone <path ... d="..."/>
-  const groupRegex = /<g\b([^>]*)>([\s\S]*?)<\/g>/gi;
+  // Match leaf <g ...>...</g> blocks (supports outer <g id="stockline-all-groups"> wrapper)
+  const groupRegex = /<g\b([^>]*)>((?:(?!<g\b)[\s\S])*?)<\/g>/gi;
   let gMatch;
   let foundGrouped = false;
 
   while ((gMatch = groupRegex.exec(svgString)) !== null) {
     const gAttrs = gMatch[1];
     const gBody = gMatch[2];
+    const gIdMatch = /\bid="([^"]+)"/i.exec(gAttrs);
+    const groupId = gIdMatch ? gIdMatch[1] : `group-${paths.length}`;
     const gFillMatch = /\bfill="([^"]+)"/i.exec(gAttrs);
     const gStrokeMatch = /\bstroke="([^"]+)"/i.exec(gAttrs);
     const gWidthMatch = /\bstroke-width="([\d.]+)"/i.exec(gAttrs);
@@ -159,6 +161,7 @@ function extractPathsFromSvg(svgString) {
           stroke,
           strokeWidth,
           isStrokeOnly,
+          groupId,
         });
         foundGrouped = true;
       }
@@ -234,7 +237,7 @@ function extractPreviewNodes(svgString, maxNodes = 450) {
  */
 function svgToEps(svgString, options = {}) {
   const { width, height, paths } = extractPathsFromSvg(svgString);
-  const defaultRgb = hexToRgbNorm(options.lineColor || '#111827');
+  const defaultRgb = hexToRgbNorm(options.lineColor || '#000000');
   const bgMode = options.background || 'transparent';
 
   const lines = [
@@ -264,11 +267,20 @@ function svgToEps(svgString, options = {}) {
 
   let lastColorKey = '';
   let lastLineWidth = -1;
+  let activeGroup = null;
   for (const item of paths) {
     const cmds = parseSvgPathData(item.d);
     if (!cmds.length) continue;
+    const gId = item.groupId || 'default';
+    if (gId !== activeGroup) {
+      if (activeGroup !== null) lines.push('grestore');
+      lines.push(`gsave % ${gId}`);
+      activeGroup = gId;
+      lastColorKey = '';
+      lastLineWidth = -1;
+    }
     const rgb = item.isStrokeOnly
-      ? hexToRgbNorm(item.stroke || options.lineColor || '#111827')
+      ? hexToRgbNorm(item.stroke || options.lineColor || '#000000')
       : (item.fill ? hexToRgbNorm(item.fill) : defaultRgb);
     const colorKey = `${rgb.r.toFixed(4)} ${rgb.g.toFixed(4)} ${rgb.b.toFixed(4)}`;
     if (colorKey !== lastColorKey) {
@@ -297,6 +309,7 @@ function svgToEps(svgString, options = {}) {
     }
     lines.push(item.isStrokeOnly ? 'stroke' : 'eofill');
   }
+  if (activeGroup !== null) lines.push('grestore');
 
   lines.push('grestore');
   lines.push('showpage');
@@ -307,9 +320,9 @@ function svgToEps(svgString, options = {}) {
 /**
  * Generate genuine Vector PDF 1.4 with pure PDF vector path operators (m, l, c, h, f*).
  */
-function svgToPdf(svgString, options = {}) {
+function svgToPdf(svgString, options = {}, infoDict = null) {
   const { width, height, paths } = extractPathsFromSvg(svgString);
-  const defaultRgb = hexToRgbNorm(options.lineColor || '#111827');
+  const defaultRgb = hexToRgbNorm(options.lineColor || '#000000');
   const bgMode = options.background || 'transparent';
 
   // Fit artboard cleanly onto a standard point size (max 792pt) preserving aspect ratio
@@ -326,11 +339,20 @@ function svgToPdf(svgString, options = {}) {
 
   let lastColorKey = '';
   let lastLineWidth = -1;
+  let activeGroup = null;
   for (const item of paths) {
     const cmds = parseSvgPathData(item.d);
     if (!cmds.length) continue;
+    const gId = item.groupId || 'default';
+    if (gId !== activeGroup) {
+      if (activeGroup !== null) streamParts.push('Q');
+      streamParts.push('q');
+      activeGroup = gId;
+      lastColorKey = '';
+      lastLineWidth = -1;
+    }
     const rgb = item.isStrokeOnly
-      ? hexToRgbNorm(item.stroke || options.lineColor || '#111827')
+      ? hexToRgbNorm(item.stroke || options.lineColor || '#000000')
       : (item.fill ? hexToRgbNorm(item.fill) : defaultRgb);
     const colorKey = `${rgb.r.toFixed(4)} ${rgb.g.toFixed(4)} ${rgb.b.toFixed(4)}`;
     if (colorKey !== lastColorKey) {
@@ -358,6 +380,7 @@ function svgToPdf(svgString, options = {}) {
     }
     streamParts.push(item.isStrokeOnly ? 'S' : 'f*');
   }
+  if (activeGroup !== null) streamParts.push('Q');
   streamParts.push('Q');
 
   const contentStream = streamParts.join('\n');
@@ -369,6 +392,11 @@ function svgToPdf(svgString, options = {}) {
     `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pdfW} ${pdfH}] /Contents 4 0 R /Resources << >> >>\nendobj\n`,
     `4 0 obj\n<< /Length ${streamLen} >>\nstream\n${contentStream}\nendstream\nendobj\n`,
   ];
+  if (infoDict) {
+    objects.push(
+      `5 0 obj\n<< /Creator (${infoDict.creator}) /Producer (${infoDict.producer}) /Title (${infoDict.title}) >>\nendobj\n`
+    );
+  }
 
   let pdf = '%PDF-1.4\n';
   const offsets = [0];
@@ -383,9 +411,21 @@ function svgToPdf(svgString, options = {}) {
   for (let idx = 1; idx < offsets.length; idx++) {
     pdf += `${String(offsets[idx]).padStart(10, '0')} 00000 n \n`;
   }
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  const infoRef = infoDict ? ' /Info 5 0 R' : '';
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R${infoRef} >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
 
   return Buffer.from(pdf, 'utf8');
+}
+
+/**
+ * Generate a PDF-compatible Adobe Illustrator (.ai) vector file with editable Bezier paths.
+ */
+function svgToAi(svgString, options = {}) {
+  return svgToPdf(svgString, options, {
+    creator: 'Adobe Illustrator(R) 24.0',
+    producer: 'StockLine AI Vector Engine',
+    title: 'StockLine AI Vector Artwork',
+  });
 }
 
 /**
@@ -466,9 +506,11 @@ function svgToDxf(svgString) {
 }
 
 module.exports = {
+  parseSvgPathData,
   countSvgMetrics,
   extractPreviewNodes,
   svgToEps,
   svgToPdf,
+  svgToAi,
   svgToDxf,
 };

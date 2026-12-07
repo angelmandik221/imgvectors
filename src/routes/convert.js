@@ -240,10 +240,12 @@ router.post('/start', optionalAuth, async (req, res) => {
       line_thickness = 'medium',
       detail_level = 'high',
       background = 'transparent',
-      line_color = '#111827',
+      line_color = '#000000',
       vector_quality = 'high',
+      auto_upscale = true,
       smoothing = 'medium',
       corner_style = 'balanced',
+      artboard_mode = 'automatic',
       bg_removal = true,
     } = req.body || {};
 
@@ -256,9 +258,9 @@ router.post('/start', optionalAuth, async (req, res) => {
       return res.status(403).json({ error: quota.error });
     }
 
-    const allowedModes = ['stock_stroke_only', 'stock_line_only', 'color_vector', 'color_stroke'];
+    const allowedModes = ['stock_stroke_only', 'stock_line_only', 'color_vector', 'color_stroke', 'live_sketch'];
     const safeMode = allowedModes.includes(vector_mode) ? vector_mode : 'stock_line_only';
-    const effectiveNoFill = (safeMode === 'stock_stroke_only' || safeMode === 'color_stroke')
+    const effectiveNoFill = (safeMode === 'stock_stroke_only' || safeMode === 'color_stroke' || safeMode === 'live_sketch')
       ? true
       : (no_fill !== undefined ? Boolean(no_fill) : false);
 
@@ -273,8 +275,8 @@ router.post('/start', optionalAuth, async (req, res) => {
       const title = up.original_name.replace(/\.[^.]+$/, '');
       const ins = await db.execute(
         `INSERT INTO conversions
-          (uuid, batch_id, user_id, session_key, upload_id, project_title, vector_mode, no_fill, color_count, style, line_thickness, detail_level, background, line_color, vector_quality, smoothing, corner_style, bg_removal, status, progress)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0)`,
+          (uuid, batch_id, user_id, session_key, upload_id, project_title, vector_mode, no_fill, color_count, style, line_thickness, detail_level, background, line_color, vector_quality, auto_upscale, smoothing, corner_style, artboard_mode, bg_removal, status, progress)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0)`,
         [
           convUuid,
           batchId,
@@ -291,8 +293,10 @@ router.post('/start', optionalAuth, async (req, res) => {
           background,
           line_color,
           vector_quality,
+          auto_upscale ? 1 : 0,
           smoothing,
           ['sharp', 'balanced', 'smooth'].includes(corner_style) ? corner_style : 'balanced',
+          String(artboard_mode || 'automatic').trim().slice(0, 32),
           bg_removal ? 1 : 0,
         ]
       );
@@ -340,21 +344,23 @@ router.post('/:uuid/reprocess', optionalAuth, async (req, res) => {
       background = existing.background,
       line_color = existing.line_color,
       vector_quality = existing.vector_quality,
+      auto_upscale = existing.auto_upscale !== undefined ? Boolean(existing.auto_upscale) : true,
       smoothing = existing.smoothing,
       corner_style = existing.corner_style || 'balanced',
+      artboard_mode = existing.artboard_mode || 'automatic',
       bg_removal = Boolean(existing.bg_removal),
     } = req.body || {};
 
-    const allowedModes = ['stock_stroke_only', 'stock_line_only', 'color_vector', 'color_stroke'];
+    const allowedModes = ['stock_stroke_only', 'stock_line_only', 'color_vector', 'color_stroke', 'live_sketch'];
     const safeMode = allowedModes.includes(vector_mode) ? vector_mode : 'stock_line_only';
-    const effectiveNoFill = (safeMode === 'stock_stroke_only' || safeMode === 'color_stroke')
+    const effectiveNoFill = (safeMode === 'stock_stroke_only' || safeMode === 'color_stroke' || safeMode === 'live_sketch')
       ? true
       : (no_fill !== undefined ? Boolean(no_fill) : Boolean(existing.no_fill));
 
     await db.execute(
       `UPDATE conversions
        SET vector_mode = ?, no_fill = ?, color_count = ?, style = ?, line_thickness = ?, detail_level = ?, background = ?, line_color = ?,
-           vector_quality = ?, smoothing = ?, corner_style = ?, bg_removal = ?, status = 'queued', progress = 0, error_message = NULL
+           vector_quality = ?, auto_upscale = ?, smoothing = ?, corner_style = ?, artboard_mode = ?, bg_removal = ?, status = 'queued', progress = 0, error_message = NULL
        WHERE id = ?`,
       [
         safeMode,
@@ -366,8 +372,10 @@ router.post('/:uuid/reprocess', optionalAuth, async (req, res) => {
         background,
         line_color,
         vector_quality,
+        auto_upscale ? 1 : 0,
         smoothing,
         ['sharp', 'balanced', 'smooth'].includes(corner_style) ? corner_style : 'balanced',
+        String(artboard_mode || 'automatic').trim().slice(0, 32),
         bg_removal ? 1 : 0,
         existing.id,
       ]

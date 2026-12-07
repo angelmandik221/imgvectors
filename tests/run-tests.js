@@ -159,7 +159,7 @@ async function runTests() {
       line_thickness: 'medium',
       detail_level: 'high',
       background: 'transparent',
-      line_color: '#111827',
+      line_color: '#000000',
       vector_quality: 'standard',
       smoothing: 'ultra',
       corner_style: 'smooth',
@@ -198,7 +198,7 @@ async function runTests() {
       line_thickness: 'thick',
       detail_level: 'medium',
       background: 'white',
-      line_color: '#111827',
+      line_color: '#000000',
     }),
   });
   assert.strictEqual(retraceRes.status, 202);
@@ -228,7 +228,7 @@ async function runTests() {
       smoothing: 'high',
       corner_style: 'smooth',
       background: 'transparent',
-      line_color: '#111827',
+      line_color: '#000000',
     }),
   });
   assert.strictEqual(strokeStart.status, 202);
@@ -249,7 +249,7 @@ async function runTests() {
   }
   assert(strokeData, 'Single-stroke timed out');
   assert(strokeData.svgContent.includes('fill="none"'), 'Single-stroke SVG must have fill="none"');
-  assert(strokeData.svgContent.includes('stroke="#111827"'), 'Single-stroke SVG must have stroke color');
+  assert(strokeData.svgContent.includes('stroke="#000000"'), 'Single-stroke SVG must have stroke color');
   const strokeEps = await api(`/api/export/${strokeUuid}/eps`, { headers: { 'X-Session-Key': 'test-sess-1' } });
   assert(strokeEps.body.toString('utf8').includes('stroke'), 'EPS must use stroke operator');
   const strokePdf = await api(`/api/export/${strokeUuid}/pdf`, { headers: { 'X-Session-Key': 'test-sess-1' } });
@@ -1166,6 +1166,50 @@ async function runTests() {
   assert.strictEqual(batch15Start.status, 202, 'Guest batch start with 15 images should succeed (max 100)');
   assert.strictEqual(batch15Start.body.jobs.length, 15);
   console.log('✓ Batch Upload up to 100 images (15-image batch accepted & enqueued cleanly)');
+
+  // 7. Artboard System: automatic image size reference & 5000x300 minimum size
+  const { resolveArtboardSize, applyArtboardToSvg } = require('../engine/artboard');
+  assert.strictEqual(resolveArtboardSize(1000, 1000, { mode: 'automatic' }).presetUsed, '5000x5000');
+  assert.strictEqual(resolveArtboardSize(1920, 1080, { mode: 'automatic' }).presetUsed, '11000x6000');
+  assert.strictEqual(resolveArtboardSize(1500, 960, { mode: 'automatic' }).presetUsed, '5000x3200');
+  assert.strictEqual(resolveArtboardSize(2500, 1000, { mode: 'automatic' }).presetUsed, '10000x4000');
+  assert.strictEqual(resolveArtboardSize(2570, 1000, { mode: 'automatic' }).presetUsed, '9000x3500');
+  assert.strictEqual(resolveArtboardSize(3140, 1000, { mode: 'automatic' }).presetUsed, '11000x3500');
+  const minOnly = resolveArtboardSize(1000, 200, { mode: 'minimum_only', minWidth: 5000, minHeight: 300 });
+  assert(minOnly.width >= 5000 && minOnly.height >= 300, 'Minimum artboard size 5000x300 enforced');
+
+  const sampleSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000"><g fill="#000000"><path d="M 100 100 L 900 900 Z"/></g></svg>';
+  const fittedSvg = applyArtboardToSvg(sampleSvg, { srcWidth: 1000, srcHeight: 1000, artboardConfig: { enabled: true, mode: 'automatic', minWidth: 5000, minHeight: 300 } });
+  assert.strictEqual(fittedSvg.width, 5000);
+  assert.strictEqual(fittedSvg.height, 5000);
+  assert(fittedSvg.svg.includes('viewBox="0 0 5000 5000"'), 'Fitted SVG must have 5000x5000 viewBox');
+
+  // Verify artboard matches actual drawing bounds (900x350 drawing inside 1000x1000 canvas -> 9000x3500) with 300px margin around
+  const wideDrawingInSquareCanvas = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000"><g fill="#000000"><path d="M 50 325 L 950 325 L 950 675 L 50 675 Z"/></g></svg>';
+  const fittedWide = applyArtboardToSvg(wideDrawingInSquareCanvas, { srcWidth: 1000, srcHeight: 1000, artboardConfig: { enabled: true, mode: 'automatic', minWidth: 5000, minHeight: 300, paddingPx: 300 } });
+  assert.strictEqual(fittedWide.width, 9000);
+  assert.strictEqual(fittedWide.height, 3500);
+  const { getSvgPathsBounds } = require('../engine/artboard');
+  const wideBounds = getSvgPathsBounds(fittedWide.svg);
+  assert(wideBounds.minX >= 299 && wideBounds.maxX <= 8701, 'Left/right 300px margin must be respected');
+  assert(wideBounds.minY >= 299 && wideBounds.maxY <= 3201, 'Top/bottom 300px margin must be respected');
+  console.log('✓ Artboard System (5000x300 minimum, 300px space around & automatic 6-preset drawing-bounds sizing)');
+
+  // 8. Individual Groups (split compound paths into separate spatial <g> groups while keeping inner holes)
+  const { splitCompoundPathsIntoGroups } = require('../engine/grouping');
+  const compound3Icons = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400"><g id="stockline-artwork" fill="#000000" fill-rule="evenodd"><path d="M 50 50 L 250 50 L 250 350 L 50 350 Z M 100 100 L 200 100 L 200 200 L 100 200 Z M 500 50 L 700 50 L 700 350 L 500 350 Z M 950 50 L 1150 50 L 1150 350 L 950 350 Z"/></g></svg>';
+  const groupedSvg = splitCompoundPathsIntoGroups(compound3Icons);
+  assert(!groupedSvg.includes('id="stockline-all-groups"'), 'Must NOT wrap individual groups in an outer all-group <g>');
+  assert(groupedSvg.includes('id="vector-group-1"'), 'Must create vector-group-1');
+  assert(groupedSvg.includes('id="vector-group-2"'), 'Must create vector-group-2');
+  assert(groupedSvg.includes('id="vector-group-3"'), 'Must create vector-group-3');
+  assert.strictEqual((groupedSvg.match(/<path /g) || []).length, 3, 'Must split into 3 separate paths (hole kept with parent)');
+
+  // Concave C-shaped hole + sibling hole inside C's bbox must BOTH remain holes of outer shape (not turn solid black)
+  const concaveWithSiblingHole = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500"><g id="stockline-artwork" fill="#000000" fill-rule="evenodd"><path d="M 20 20 L 480 20 L 480 480 L 20 480 Z M 60 60 L 440 60 L 440 120 L 140 120 L 140 380 L 440 380 L 440 440 L 60 440 Z M 220 200 L 340 200 L 340 300 L 220 300 Z"/></g></svg>';
+  const concaveGrouped = splitCompoundPathsIntoGroups(concaveWithSiblingHole);
+  assert.strictEqual((concaveGrouped.match(/<path /g) || []).length, 1, 'Sibling hole inside concave bbox must stay a hole of outer contour');
+  console.log('✓ Separate Individual Groups (compound paths split into per-object <g> groups with concave holes preserved)');
 
   console.log('\nALL STOCKLINE AI TESTS PASSED!');
   process.exit(0);

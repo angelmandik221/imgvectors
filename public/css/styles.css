@@ -610,3 +610,63 @@ html.dark .checkout-gw-card.active {
   transform: translateY(-1px);
   box-shadow: 0 14px 32px -6px rgba(99, 102, 241, 0.8);
 }
+
+/* Hero Sketch-Style Vector Animations (Icon, Logo & Illustration) */
+@keyframes sketchDrawLoop {
+  0% { stroke-dashoffset: 600; opacity: 0.25; }
+  12% { opacity: 1; }
+  55% { stroke-dashoffset: 0; opacity: 1; }
+  85% { stroke-dashoffset: 0; opacity: 0.95; }
+  100% { stroke-dashoffset: -600; opacity: 0.25; }
+}
+
+@keyframes sketchFloatA {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-8px) rotate(1deg); }
+}
+
+@keyframes sketchFloatB {
+  0%, 100% { transform: translateY(0px) rotate(1.5deg); }
+  50% { transform: translateY(8px) rotate(-1deg); }
+}
+
+@keyframes sketchNodePulse {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.28); opacity: 1; }
+}
+
+.hero-sketch-float-a {
+  animation: sketchFloatA 7s ease-in-out infinite;
+}
+
+.hero-sketch-float-b {
+  animation: sketchFloatB 8s ease-in-out infinite;
+}
+
+.sketch-path {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: sketchDrawLoop 6.5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+.sketch-path-d1 { animation-delay: 0s; }
+.sketch-path-d2 { animation-delay: 0.45s; }
+.sketch-path-d3 { animation-delay: 0.9s; }
+.sketch-path-d4 { animation-delay: 1.35s; }
+
+.sketch-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sketchNodePulse 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-sketch-float-a,
+  .hero-sketch-float-b,
+  .sketch-path,
+  .sketch-node {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+}

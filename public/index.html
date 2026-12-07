@@ -34,17 +34,19 @@
 
   <!-- Top Navigation -->
   <header class="sticky top-0 z-40 backdrop-blur-md bg-white/85 dark:bg-gray-900/85 border-b border-gray-200 dark:border-gray-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <a href="#home" data-nav="home" class="flex items-center gap-2.5 group">
         <div id="brand-logo-box" class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 overflow-hidden shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
-        <div>
-          <span id="brand-name" class="font-bold text-lg tracking-tight">StockLine AI</span>
-          <span id="brand-badge" class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">Vector v2</span>
-          <span id="admin-header-pill" class="hidden items-center gap-1.5 ml-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+        <div class="flex items-center gap-2">
+          <div class="flex flex-col leading-none">
+            <span id="brand-name" class="font-bold text-lg tracking-tight leading-tight">StockLine AI</span>
+            <span id="brand-badge" class="hidden sm:inline-block self-end mt-0.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">Vector v2</span>
+          </div>
+          <span id="admin-header-pill" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>Admin Console</span>
           </span>
@@ -153,7 +155,10 @@
     <section id="view-home" class="view-section">
       <!-- Modern Hero Studio -->
       <div class="relative overflow-hidden hero-dot-grid pt-10 pb-16 sm:pt-16 sm:pb-20">
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6">
+        <!-- Full-Column 100 Icon, Logo & Illustration Sketch Pattern (50% opacity, 60deg rotated) -->
+        <div id="hero-sketch-pattern" aria-hidden="true" class="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden opacity-50"></div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
           <div class="text-center max-w-3xl mx-auto mb-10">
             <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/90 dark:bg-gray-900/90 border border-indigo-500/25 shadow-sm text-indigo-600 dark:text-indigo-400 text-xs font-semibold mb-5">
               <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -183,7 +188,7 @@
           </div>
 
           <!-- Unified Modern Glass Studio Showcase -->
-          <div class="studio-frame">
+          <div class="studio-frame relative z-10">
             <div class="studio-frame-inner p-3 sm:p-5 grid lg:grid-cols-12 gap-5 items-stretch">
               <!-- Left: Interactive Artboard Slider -->
               <div class="lg:col-span-7 surface-card p-4 sm:p-5 flex flex-col justify-between">
@@ -195,8 +200,12 @@
                     <span class="ml-1.5 text-[11px] font-bold tracking-wider uppercase text-muted">Interactive Bezier Artboard</span>
                   </div>
                   <div class="flex items-center gap-1.5 text-[11px]">
-                    <span class="px-2.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 font-semibold">Raster Input</span>
-                    <span class="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white font-semibold">Pure Vector</span>
+                    <button type="button" id="hero-nodes-toggle" aria-pressed="true" class="px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold transition hover:bg-indigo-500/20 flex items-center gap-1.5" title="Toggle Bezier anchor nodes">
+                      <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                      <span>Nodes</span>
+                    </button>
+                    <button type="button" id="hero-snap-raster" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 font-semibold transition">Raster</button>
+                    <button type="button" id="hero-snap-vector" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition shadow-sm shadow-indigo-600/20">Vector</button>
                   </div>
                 </div>
 
@@ -205,6 +214,8 @@
                   <div id="hero-after-layer" class="ba-after-layer checkerboard-bg" style="clip-path: inset(0 0 0 50%);">
                     <div id="hero-after-svg" class="w-full h-full flex items-center justify-center p-2 svg-stage"></div>
                   </div>
+                  <span class="pointer-events-none absolute bottom-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm">Raster</span>
+                  <span class="pointer-events-none absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded-md bg-indigo-600/90 text-white text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm">Cubic Bezier</span>
                   <div id="hero-ba-divider" class="ba-divider" style="left: 50%;">
                     <div class="ba-handle">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3"/></svg>
@@ -220,13 +231,18 @@
                     <button data-demo="portrait" class="hero-demo-btn pill-btn">Portrait</button>
                     <button data-demo="coffee" class="hero-demo-btn pill-btn">Coffee</button>
                   </div>
-                  <span class="text-[11px] font-medium text-muted">Drag slider to compare</span>
+                  <span id="hero-demo-meta" class="text-[11px] font-mono font-medium text-muted">28 paths • 96 nodes • 0.06s</span>
                 </div>
               </div>
 
               <!-- Right: Instant Batch Drop Studio -->
               <div class="lg:col-span-5 surface-card p-5 sm:p-6 flex flex-col justify-between bg-gradient-to-b from-white to-indigo-50/40 dark:from-gray-900 dark:to-indigo-950/20">
-                <div id="home-dropzone" class="relative flex-1 border-2 border-dashed border-indigo-300/80 dark:border-indigo-700/60 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition hover:border-indigo-500 bg-white/80 dark:bg-gray-900/60">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="text-[11px] font-bold tracking-wider uppercase text-muted">Batch Drop Studio</span>
+                  <span class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold tracking-wider uppercase">JPG • PNG • WEBP</span>
+                </div>
+
+                <div id="home-dropzone" class="relative flex-1 border-2 border-dashed border-indigo-300/80 dark:border-indigo-700/60 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition hover:border-indigo-500 bg-white/85 dark:bg-gray-900/65">
                   <span class="absolute top-2.5 left-2.5 w-2 h-2 border border-indigo-500 bg-white dark:bg-gray-900"></span>
                   <span class="absolute top-2.5 right-2.5 w-2 h-2 border border-indigo-500 bg-white dark:bg-gray-900"></span>
                   <span class="absolute bottom-2.5 left-2.5 w-2 h-2 border border-indigo-500 bg-white dark:bg-gray-900"></span>
@@ -251,15 +267,15 @@
                 </div>
 
                 <div class="mt-4 grid grid-cols-3 gap-2.5 text-center text-[11px] text-muted">
-                  <div class="p-2.5 rounded-xl surface-subtle">
+                  <div class="p-2.5 rounded-xl surface-subtle border-t-2 border-t-indigo-500/70">
                     <div class="font-extrabold text-sm text-gray-900 dark:text-white">4 Modes</div>
                     1-Stroke &amp; Color
                   </div>
-                  <div class="p-2.5 rounded-xl surface-subtle">
+                  <div class="p-2.5 rounded-xl surface-subtle border-t-2 border-t-violet-500/70">
                     <div class="font-extrabold text-sm text-gray-900 dark:text-white">100 Max</div>
                     Batch Upload
                   </div>
-                  <div class="p-2.5 rounded-xl surface-subtle">
+                  <div class="p-2.5 rounded-xl surface-subtle border-t-2 border-t-sky-500/70">
                     <div class="font-extrabold text-sm text-gray-900 dark:text-white">4 Formats</div>
                     SVG • EPS • PDF • DXF
                   </div>
@@ -466,9 +482,9 @@
 
     <!-- ==================== 2. CONVERTER WORKSPACE VIEW ==================== -->
     <section id="view-workspace" class="view-section hidden py-6">
-      <div class="max-w-[1520px] mx-auto px-4 sm:px-6">
+      <div class="max-w-[1680px] mx-auto px-4 sm:px-6">
         <div id="ws-activation-gate" class="hidden mb-4"></div>
-        <div class="grid lg:grid-cols-[265px_minmax(0,1fr)_255px] xl:grid-cols-[295px_minmax(0,1fr)_280px] gap-4 items-start">
+        <div class="grid lg:grid-cols-[410px_minmax(0,1fr)_250px] xl:grid-cols-[480px_minmax(0,1fr)_270px] gap-4 items-start">
 
           <!-- LEFT SIDEBAR: Upload + Batch Queue + Conversion Settings -->
           <aside class="space-y-4">
@@ -523,11 +539,12 @@
               <div id="ws-settings-body" class="hidden space-y-3.5 pt-3 border-t border-gray-200 dark:border-gray-800">
               <div>
                 <label class="block text-xs font-semibold text-muted mb-1">Vector Output Mode</label>
-                <div class="grid grid-cols-2 gap-1" data-pill-group="vector_mode">
-                  <button type="button" data-val="stock_stroke_only" class="pill-btn active" title="One smooth B&amp;W stroke per shape, NO fill (fill='none')">1-Stroke</button>
-                  <button type="button" data-val="stock_line_only" class="pill-btn" title="Classic filled black-and-white stock vector">Fill</button>
-                  <button type="button" data-val="color_vector" class="pill-btn" title="Smooth &amp; clean multi-color vector (filled)">Color Fill</button>
-                  <button type="button" data-val="color_stroke" class="pill-btn" title="Smooth &amp; clean multi-color stroke vector, NO fill (fill='none')">Color 1-Stroke</button>
+                <div class="grid grid-cols-3 gap-1" data-pill-group="vector_mode">
+                  <button type="button" data-val="stock_stroke_only" class="pill-btn active whitespace-nowrap" title="One smooth B&amp;W stroke per shape, NO fill (fill='none')">1-Stroke</button>
+                  <button type="button" data-val="stock_line_only" class="pill-btn whitespace-nowrap" title="Classic filled black-and-white stock vector">Fill</button>
+                  <button type="button" data-val="color_vector" class="pill-btn whitespace-nowrap" title="Smooth &amp; clean multi-color vector (filled)">Color Fill</button>
+                  <button type="button" data-val="color_stroke" class="pill-btn hidden whitespace-nowrap" title="Smooth &amp; clean multi-color stroke vector, NO fill (fill='none')">Color 1-Stroke</button>
+                  <button type="button" data-val="live_sketch" class="pill-btn hidden whitespace-nowrap" title="Live animated sketch-style vector stock output (fill='none')">Live Sketch</button>
                 </div>
                 <p id="ws-mode-hint" class="text-[10px] text-muted mt-1">All shapes traced as one smooth stroke (fill="none").</p>
               </div>
@@ -538,16 +555,6 @@
                   <input id="opt-no-fill" type="checkbox" checked class="sr-only peer" />
                   <div class="w-10 h-5 bg-gray-300 dark:bg-gray-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
                 </label>
-              </div>
-
-              <div id="ws-color-palette-wrap" class="hidden">
-                <label class="block text-xs font-semibold text-muted mb-1">Color Vector Palette</label>
-                <div class="grid grid-cols-4 gap-1" data-pill-group="color_count">
-                  <button type="button" data-val="4" class="pill-btn">4 Colors</button>
-                  <button type="button" data-val="8" class="pill-btn active">8 Colors</button>
-                  <button type="button" data-val="12" class="pill-btn">12</button>
-                  <button type="button" data-val="16" class="pill-btn">16</button>
-                </div>
               </div>
 
               <div id="ws-line-style-wrap">
@@ -563,77 +570,123 @@
                 </select>
               </div>
 
-              <div id="ws-line-thickness-wrap">
-                <label class="block text-xs font-semibold text-muted mb-1">Line Thickness</label>
-                <div class="grid grid-cols-3 gap-1.5" data-pill-group="line_thickness">
-                  <button type="button" data-val="thin" class="pill-btn">Thin</button>
-                  <button type="button" data-val="medium" class="pill-btn active">Medium</button>
-                  <button type="button" data-val="thick" class="pill-btn">Thick</button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div id="ws-color-palette-wrap" class="hidden p-3 rounded-xl surface-subtle border border-gray-200 dark:border-gray-800">
+                  <label class="block text-xs font-semibold text-muted mb-1">Color Vector Palette</label>
+                  <div class="grid grid-cols-4 gap-1" data-pill-group="color_count">
+                    <button type="button" data-val="4" class="pill-btn">4 Col</button>
+                    <button type="button" data-val="8" class="pill-btn active">8 Col</button>
+                    <button type="button" data-val="12" class="pill-btn">12</button>
+                    <button type="button" data-val="16" class="pill-btn">16</button>
+                  </div>
+                </div>
+
+                <div id="ws-line-thickness-wrap" class="p-3 rounded-xl surface-subtle border border-gray-200 dark:border-gray-800">
+                  <label class="block text-xs font-semibold text-muted mb-1">Line Thickness</label>
+                  <div class="grid grid-cols-3 gap-1" data-pill-group="line_thickness">
+                    <button type="button" data-val="thin" class="pill-btn">Thin</button>
+                    <button type="button" data-val="medium" class="pill-btn active">Med</button>
+                    <button type="button" data-val="thick" class="pill-btn">Thick</button>
+                  </div>
+                </div>
+
+                <div id="ws-line-color-wrap" class="p-3 rounded-xl surface-subtle border border-gray-200 dark:border-gray-800">
+                  <label class="block text-xs font-semibold text-muted mb-1">Line Color</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-color-preset="#000000" class="color-preset-btn pill-btn active flex-1">Black</button>
+                    <button type="button" data-color-preset="#ffffff" class="color-preset-btn pill-btn flex-1">White</button>
+                    <input id="opt-line-color" type="color" value="#000000" class="w-9 h-8 rounded-lg border border-gray-300 dark:border-gray-700 cursor-pointer bg-transparent shrink-0" title="Custom line color" />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-muted mb-1">Detail Level</label>
-                <div class="grid grid-cols-4 gap-1" data-pill-group="detail_level">
-                  <button type="button" data-val="low" class="pill-btn">Low</button>
-                  <button type="button" data-val="medium" class="pill-btn">Med</button>
-                  <button type="button" data-val="high" class="pill-btn active">High</button>
-                  <button type="button" data-val="ultra" class="pill-btn">Ultra</button>
-                </div>
-              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-gray-200 dark:border-gray-800">
+                <!-- Part 1 Column Box -->
+                <div class="p-3 rounded-xl surface-subtle border border-gray-200 dark:border-gray-800 space-y-3 flex flex-col justify-between">
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-semibold text-muted mb-1">Detail Level</label>
+                      <div class="grid grid-cols-4 gap-1" data-pill-group="detail_level">
+                        <button type="button" data-val="low" class="pill-btn">Low</button>
+                        <button type="button" data-val="medium" class="pill-btn">Med</button>
+                        <button type="button" data-val="high" class="pill-btn active">High</button>
+                        <button type="button" data-val="ultra" class="pill-btn">Ultra</button>
+                      </div>
+                    </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-muted mb-1">Smoothing</label>
-                <div class="grid grid-cols-4 gap-1" data-pill-group="smoothing">
-                  <button type="button" data-val="low" class="pill-btn">Low</button>
-                  <button type="button" data-val="medium" class="pill-btn active">Med</button>
-                  <button type="button" data-val="high" class="pill-btn">High</button>
-                  <button type="button" data-val="ultra" class="pill-btn">Ultra</button>
-                </div>
-              </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-muted mb-1">Smoothing</label>
+                      <div class="grid grid-cols-4 gap-1" data-pill-group="smoothing">
+                        <button type="button" data-val="low" class="pill-btn">Low</button>
+                        <button type="button" data-val="medium" class="pill-btn active">Med</button>
+                        <button type="button" data-val="high" class="pill-btn">High</button>
+                        <button type="button" data-val="ultra" class="pill-btn">Ultra</button>
+                      </div>
+                    </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-muted mb-1">Corner Style</label>
-                <div class="grid grid-cols-3 gap-1.5" data-pill-group="corner_style">
-                  <button type="button" data-val="sharp" class="pill-btn" title="Preserve crisp geometric corners">Sharp</button>
-                  <button type="button" data-val="balanced" class="pill-btn active" title="Balanced corners &amp; curves">Balanced</button>
-                  <button type="button" data-val="smooth" class="pill-btn" title="Round corners into smooth fluid curves">Smooth</button>
+                    <div>
+                      <label class="block text-xs font-semibold text-muted mb-1">Corner Style</label>
+                      <div class="grid grid-cols-3 gap-1" data-pill-group="corner_style">
+                        <button type="button" data-val="sharp" class="pill-btn" title="Preserve crisp geometric corners">Sharp</button>
+                        <button type="button" data-val="balanced" class="pill-btn active" title="Balanced corners &amp; curves">Balanced</button>
+                        <button type="button" data-val="smooth" class="pill-btn" title="Round corners into smooth fluid curves">Smooth</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-gray-200/70 dark:border-gray-800/70">
+                    <span class="text-xs font-semibold">Auto-Upscale Images</span>
+                    <label class="relative inline-flex items-center cursor-pointer" title="Automatically upscale uploaded images (up to 6K when 6K quality is selected) before vector generation">
+                      <input id="opt-auto-upscale" type="checkbox" checked class="sr-only peer" />
+                      <div class="w-10 h-5 bg-gray-300 dark:bg-gray-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                    </label>
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-muted mb-1">Vector Quality</label>
-                <div class="grid grid-cols-3 gap-1.5" data-pill-group="vector_quality">
-                  <button type="button" data-val="standard" class="pill-btn">Std</button>
-                  <button type="button" data-val="high" class="pill-btn active">High</button>
-                  <button type="button" data-val="ultra_hd" class="pill-btn">Ultra HD</button>
+                <!-- Part 2 Column Box -->
+                <div class="p-3 rounded-xl surface-subtle border border-gray-200 dark:border-gray-800 space-y-3 flex flex-col justify-between">
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-semibold text-muted mb-1">Vector Quality</label>
+                      <div class="grid grid-cols-4 gap-1" data-pill-group="vector_quality">
+                        <button type="button" data-val="standard" class="pill-btn">Std</button>
+                        <button type="button" data-val="high" class="pill-btn active">High</button>
+                        <button type="button" data-val="ultra_hd" class="pill-btn">Ultra HD</button>
+                        <button type="button" data-val="6k" class="pill-btn" title="Upscale uploaded image up to 6K (6000px) before vector tracing">6K</button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-semibold text-muted mb-1">Background</label>
+                      <div class="grid grid-cols-3 gap-1" data-pill-group="background">
+                        <button type="button" data-val="transparent" class="pill-btn active">Transparent</button>
+                        <button type="button" data-val="white" class="pill-btn">White</button>
+                        <button type="button" data-val="black" class="pill-btn">Black</button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-semibold text-muted mb-1">Artboard Size</label>
+                      <select id="opt-artboard-mode" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-2 text-xs font-semibold">
+                        <option value="automatic">Automatic (Design Size Reference)</option>
+                        <option value="11000x6000">11000 × 6000 px</option>
+                        <option value="5000x5000">5000 × 5000 px</option>
+                        <option value="5000x3200">5000 × 3200 px</option>
+                        <option value="9000x3500">9000 × 3500 px</option>
+                        <option value="11000x3500">11000 × 3500 px</option>
+                        <option value="10000x4000">10000 × 4000 px</option>
+                        <option value="minimum_only">Minimum Size (5000×300px+)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between pt-2 border-t border-gray-200/70 dark:border-gray-800/70">
+                    <span class="text-xs font-semibold">AI Background Removal</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                      <input id="opt-bg-removal" type="checkbox" checked class="sr-only peer" />
+                      <div class="w-10 h-5 bg-gray-300 dark:bg-gray-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                    </label>
+                  </div>
                 </div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-semibold text-muted mb-1">Background</label>
-                <div class="grid grid-cols-3 gap-1.5" data-pill-group="background">
-                  <button type="button" data-val="transparent" class="pill-btn active">Transparent</button>
-                  <button type="button" data-val="white" class="pill-btn">White</button>
-                  <button type="button" data-val="black" class="pill-btn">Black</button>
-                </div>
-              </div>
-
-              <div id="ws-line-color-wrap">
-                <label class="block text-xs font-semibold text-muted mb-1">Line Color</label>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" data-color-preset="#111827" class="color-preset-btn pill-btn active flex-1">Black</button>
-                  <button type="button" data-color-preset="#ffffff" class="color-preset-btn pill-btn flex-1">White</button>
-                  <input id="opt-line-color" type="color" value="#111827" class="w-9 h-8 rounded-lg border border-gray-300 dark:border-gray-700 cursor-pointer bg-transparent" title="Custom line color" />
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between pt-1">
-                <span class="text-xs font-semibold">AI Background Removal</span>
-                <label class="relative inline-flex items-center cursor-pointer">
-                  <input id="opt-bg-removal" type="checkbox" checked class="sr-only peer" />
-                  <div class="w-10 h-5 bg-gray-300 dark:bg-gray-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
-                </label>
               </div>
               </div>
             </div>
@@ -712,18 +765,20 @@
                 </div>
               </div>
 
-              <!-- Batch Strip -->
-              <div id="ws-batch-strip" class="hidden mt-3 flex gap-2 overflow-x-auto pb-1"></div>
+              <!-- Batch Summary Counter & Strip -->
+              <div id="ws-batch-summary" class="hidden mt-3 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 text-xs font-semibold"></div>
+              <div id="ws-batch-strip" class="hidden mt-2 flex gap-2 overflow-x-auto pb-1"></div>
             </div>
 
             <!-- Conversion History inside Workspace -->
-            <div class="surface-card p-4">
+            <div id="ws-history-card" class="surface-card p-4 hidden">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 class="font-bold text-sm">Recent Conversion History</h3>
                 <div class="flex items-center gap-2">
                   <div id="ws-history-all-wrap" class="hidden flex items-center gap-1.5">
                     <select id="ws-history-all-format" title="Choose export format for All Download" class="input-field py-1 px-2 text-xs rounded-lg">
                       <option value="svg">All as SVG (.zip)</option>
+                      <option value="ai">All as AI (.zip)</option>
                       <option value="eps">All as EPS (.zip)</option>
                       <option value="pdf">All as PDF (.zip)</option>
                       <option value="dxf">All as DXF (.zip)</option>
@@ -732,6 +787,7 @@
                     <button id="ws-history-all-dl" type="button" disabled title="Download all completed vectors in Recent Conversion History" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold transition whitespace-nowrap">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
                       <span>All Download</span>
+                      <span id="ws-history-all-count" class="text-[11px] font-bold"></span>
                     </button>
                   </div>
                   <button id="ws-refresh-history" type="button" title="Clear all recent conversion history" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition whitespace-nowrap">
@@ -762,7 +818,7 @@
                   <div id="stat-nodes" class="font-bold text-sm">—</div>
                 </div>
                 <div class="p-2.5 rounded-xl surface-subtle">
-                  <div class="text-[11px] text-muted">Dimensions</div>
+                  <div class="text-[11px] text-muted">Artboard Size</div>
                   <div id="stat-dims" class="font-bold text-sm">—</div>
                 </div>
                 <div class="p-2.5 rounded-xl surface-subtle">
@@ -775,6 +831,10 @@
                 <button data-export-fmt="svg" class="ws-export-btn w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs flex items-center justify-between transition disabled:opacity-40" disabled>
                   <span>Download SVG (Editable Paths)</span>
                   <span class="px-1.5 py-0.5 rounded bg-white/20 text-[10px]">.SVG</span>
+                </button>
+                <button data-export-fmt="ai" class="ws-export-btn w-full py-2.5 px-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-indigo-500 font-semibold text-xs flex items-center justify-between transition disabled:opacity-40" disabled>
+                  <span>Download Adobe Illustrator (.AI)</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px]">.AI</span>
                 </button>
                 <button data-export-fmt="eps" class="ws-export-btn w-full py-2.5 px-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-indigo-500 font-semibold text-xs flex items-center justify-between transition disabled:opacity-40" disabled>
                   <span>Download EPS (Microstock)</span>
@@ -795,12 +855,17 @@
 
               <!-- Batch ZIP -->
               <div id="ws-batch-zip-box" class="hidden pt-3 border-t border-gray-200 dark:border-gray-800 space-y-2">
-                <div class="text-xs font-bold">Batch ZIP Download</div>
+                <div class="flex items-center justify-between">
+                  <div class="text-xs font-bold">Batch ZIP Download</div>
+                  <span id="ws-batch-zip-count" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"></span>
+                </div>
                 <div class="flex gap-2">
                   <select id="ws-zip-format" class="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-1.5 text-xs">
                     <option value="svg">All as SVG (.zip)</option>
+                    <option value="ai">All as AI (.zip)</option>
                     <option value="eps">All as EPS (.zip)</option>
                     <option value="pdf">All as PDF (.zip)</option>
+                    <option value="dxf">All as DXF (.zip)</option>
                     <option value="all">All Formats (.zip)</option>
                   </select>
                   <button id="ws-download-zip-btn" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">ZIP</button>
@@ -903,12 +968,6 @@
                     <span>Account &amp; API</span>
                   </span>
                 </button>
-                <button data-dash-tab="subscription" class="dash-tab-btn dash-nav-btn">
-                  <span class="flex items-center gap-2.5">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                    <span>Plan &amp; Billing</span>
-                  </span>
-                </button>
                 <button data-dash-tab="invoices" class="dash-tab-btn dash-nav-btn">
                   <span class="flex items-center gap-2.5">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -979,7 +1038,6 @@
               <div id="dash-panel-history" class="dash-panel surface-card p-5 overflow-x-auto"></div>
               <div id="dash-panel-saved" class="dash-panel hidden grid sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
               <div id="dash-panel-account" class="dash-panel hidden"></div>
-              <div id="dash-panel-subscription" class="dash-panel hidden space-y-5"></div>
               <div id="dash-panel-invoices" class="dash-panel hidden surface-card p-5 overflow-x-auto"></div>
             </div>
           </div>
@@ -1086,6 +1144,12 @@
                 <span>All System Settings</span>
               </span>
             </button>
+            <button data-admin-tab="artboard" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold">
+              <span class="inline-flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 18h16M6 4v16M18 4v16"/></svg>
+                <span>Artboard System</span>
+              </span>
+            </button>
             <button data-admin-tab="limits" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold">
               <span class="inline-flex items-center gap-2.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1108,6 +1172,12 @@
               <span class="inline-flex items-center gap-2.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Reports &amp; System Info</span>
+              </span>
+            </button>
+            <button data-admin-tab="account" class="admin-nav-btn w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold">
+              <span class="inline-flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                <span>Admin Account &amp; Password</span>
               </span>
             </button>
 
@@ -1453,7 +1523,7 @@
 
   <!-- Footer -->
   <footer id="site-footer" class="border-t border-gray-200 dark:border-gray-800 py-8 mt-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
       <div class="flex items-center gap-2">
         <span id="footer-brand-name" class="font-bold text-gray-900 dark:text-white">StockLine AI</span>
         <span>•</span>

@@ -1087,6 +1087,75 @@ router.delete('/ads/:id', async (req, res) => {
   }
 });
 
+// ==================== ADMIN ACCOUNT (NAME, EMAIL & PASSWORD) ====================
+router.put('/account', async (req, res) => {
+  try {
+    const { name, email, currentPassword, newPassword } = req.body || {};
+    const target = await db.queryOne('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (!target) return res.status(404).json({ error: 'Admin account not found.' });
+
+    let nextName = target.name;
+    if (name !== undefined) {
+      const cleanName = String(name).trim().slice(0, 120);
+      if (!cleanName) {
+        return res.status(400).json({ error: 'Admin name cannot be empty.' });
+      }
+      nextName = cleanName;
+    }
+
+    let nextEmail = target.email;
+    if (email !== undefined) {
+      const cleanEmail = String(email).trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+      if (cleanEmail !== target.email) {
+        const dup = await db.queryOne('SELECT id FROM users WHERE email = ? AND id != ?', [cleanEmail, target.id]);
+        if (dup) return res.status(409).json({ error: 'Another account already uses this email.' });
+      }
+      nextEmail = cleanEmail;
+    }
+
+    let nextHash = target.password_hash;
+    if (newPassword !== undefined && String(newPassword).length > 0) {
+      if (!currentPassword) {
+        return res.status(400).json({ error: 'Current password is required to set a new password.' });
+      }
+      const match = await bcrypt.compare(String(currentPassword), target.password_hash);
+      if (!match) {
+        return res.status(400).json({ error: 'Current password is incorrect.' });
+      }
+      if (String(newPassword).length < 6) {
+        return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+      }
+      nextHash = await bcrypt.hash(String(newPassword), 10);
+    }
+
+    await db.execute(
+      'UPDATE users SET name = ?, email = ?, password_hash = ? WHERE id = ?',
+      [nextName, nextEmail, nextHash, target.id]
+    );
+
+    const updated = await db.queryOne(
+      `SELECT u.id, u.name, u.email, u.role, u.status, u.plan_id, p.name AS plan_name, p.slug AS plan_slug,
+              p.monthly_conversions, p.max_file_size_mb, p.max_batch_size, p.ultra_hd_enabled, p.api_access,
+              u.credits_used_month, u.total_conversions, u.total_downloads, u.api_token, u.created_at
+       FROM users u JOIN pricing_plans p ON u.plan_id = p.id WHERE u.id = ?`,
+      [target.id]
+    );
+
+    if (updated) {
+      updated.ultra_hd_enabled = Boolean(updated.ultra_hd_enabled);
+      updated.api_access = Boolean(updated.api_access);
+      updated.account_activated = true;
+    }
+
+    res.json({ user: updated, message: 'Admin account updated successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to update admin account.' });
+  }
+});
+
 // ==================== REPORTS & SYSTEM INFO ====================
 router.get('/reports', async (req, res) => {
   try {

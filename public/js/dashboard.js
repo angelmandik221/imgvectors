@@ -11,6 +11,7 @@
     stock_line_only: 'Fill',
     color_vector: 'Color Fill',
     color_stroke: 'Color 1-Stroke',
+    live_sketch: 'Live Sketch',
   };
 
   function getInitials(name, email) {
@@ -97,7 +98,6 @@
     if (tab === 'history') renderHistoryPanel();
     if (tab === 'saved') renderSavedPanel();
     if (tab === 'account') renderAccountPanel();
-    if (tab === 'subscription') renderSubscriptionPanel();
     if (tab === 'invoices') renderInvoicesPanel();
   }
 
@@ -124,7 +124,7 @@
       const matchesQ = !q || title.includes(q) || (r.vector_mode || '').toLowerCase().includes(q);
       if (!matchesQ) return false;
       if (historyFilterMode === 'color') return r.vector_mode === 'color_vector' || r.vector_mode === 'color_stroke';
-      if (historyFilterMode === 'stroke') return r.vector_mode === 'stock_stroke_only' || r.vector_mode === 'color_stroke';
+      if (historyFilterMode === 'stroke') return r.vector_mode === 'stock_stroke_only' || r.vector_mode === 'color_stroke' || r.vector_mode === 'live_sketch';
       return true;
     });
 
@@ -370,102 +370,6 @@
     });
   }
 
-  function renderSubscriptionPanel() {
-    const panel = document.getElementById('dash-panel-subscription');
-    const sub = overviewData.subscription;
-    const plans = overviewData.availablePlans || [];
-    const gateways = window.StockLineApp?.getGateways ? window.StockLineApp.getGateways() : [];
-
-    panel.innerHTML = `
-      <div class="surface-card p-6">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span class="text-xs uppercase tracking-wider font-semibold text-indigo-600">Current Plan</span>
-            <h3 class="text-xl font-bold mt-0.5">${escapeHtml(sub?.name || 'Starter Free')}</h3>
-            <p class="text-xs text-muted mt-1">${escapeHtml(sub?.tagline || '')}</p>
-          </div>
-          <div class="text-right">
-            <div class="text-2xl font-extrabold">${window.StockLineApp?.formatPrice ? window.StockLineApp.formatPrice(sub?.price_monthly || 0) : '$' + Number(sub?.price_monthly || 0)}<span class="text-xs font-normal text-muted">/mo</span></div>
-            <div class="text-xs text-muted">${overviewData.stats.credits_used} / ${overviewData.stats.credits_limit} monthly conversions</div>
-          </div>
-        </div>
-      </div>
-      ${gateways.length ? `
-        <div class="surface-card p-5 space-y-3 text-xs">
-          <div class="font-bold text-sm">Select Payment Method (Bangladesh MFS &amp; Global)</div>
-          <div class="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-muted mb-1">Payment Gateway</label>
-              <select id="dash-pay-gateway" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2">
-                ${gateways.map((g) => `<option value="${escapeHtml(g.gateway_key)}">${escapeHtml(g.display_name)}${g.account_number ? ' (' + escapeHtml(g.account_number) + ')' : ''}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-muted mb-1">Transaction ID / TrxID (for bKash / Rocket / Nagad)</label>
-              <input id="dash-pay-trxid" placeholder="e.g. 9G7H2K1L8M" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2" />
-            </div>
-          </div>
-          <div id="dash-pay-instructions" class="text-[11px] text-muted"></div>
-        </div>` : ''}
-      <div class="max-w-md mx-auto grid grid-cols-1 gap-4">
-        ${((plans || []).filter((p) => p.slug === 'pro').length ? (plans || []).filter((p) => p.slug === 'pro') : (plans || []).slice(0, 1))
-          .map(
-            (p) => `
-          <div class="surface-card p-5 flex flex-col justify-between ${p.id === sub?.id ? 'ring-2 ring-indigo-600' : ''}">
-            <div>
-              <div class="font-bold text-base">${escapeHtml(p.name)}</div>
-              <div class="text-2xl font-extrabold my-2">${window.StockLineApp?.formatPrice ? window.StockLineApp.formatPrice(p.price_monthly) : '$' + p.price_monthly}<span class="text-xs font-normal text-muted">/mo</span></div>
-              <ul class="space-y-1.5 text-xs text-muted mb-4">
-                ${(p.features || []).map((f) => `<li>✓ ${escapeHtml(f)}</li>`).join('')}
-              </ul>
-            </div>
-            <button data-switch-plan="${p.id}" ${p.id === sub?.id ? 'disabled' : ''} class="w-full py-2 rounded-xl text-xs font-semibold ${
-              p.id === sub?.id ? 'bg-gray-200 dark:bg-gray-800 text-muted cursor-default' : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-            }">
-              ${p.id === sub?.id ? 'Active Plan' : 'Switch to ' + escapeHtml(p.name)}
-            </button>
-          </div>`
-          )
-          .join('')}
-      </div>`;
-
-    const gwSel = document.getElementById('dash-pay-gateway');
-    const instrEl = document.getElementById('dash-pay-instructions');
-    const updateInstr = () => {
-      if (!gwSel || !instrEl) return;
-      const g = gateways.find((x) => x.gateway_key === gwSel.value);
-      instrEl.textContent = g ? [g.account_number ? `Account (${g.account_type || 'merchant'}): ${g.account_number}` : '', g.instructions || ''].filter(Boolean).join(' — ') : '';
-    };
-    gwSel?.addEventListener('change', updateInstr);
-    updateInstr();
-
-    panel.querySelectorAll('[data-switch-plan]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const planId = Number(b.getAttribute('data-switch-plan'));
-        const trxVal = document.getElementById('dash-pay-trxid')?.value.trim() || '';
-        if (!trxVal && window.StockLineApp?.openCheckout) {
-          window.StockLineApp.openCheckout(planId);
-          return;
-        }
-        try {
-          const res = await request('/api/dashboard/subscription/change', {
-            method: 'POST',
-            body: JSON.stringify({
-              planId,
-              gatewayKey: gwSel?.value || undefined,
-              transactionRef: trxVal || undefined,
-            }),
-          });
-          showToast(res.message, 'success');
-          await window.StockLineApp?.refreshMe();
-          loadDashboard();
-        } catch (err) {
-          showToast(err.message, 'error');
-        }
-      });
-    });
-  }
-
   /** Render the user's payment/invoice history panel */
   async function renderInvoicesPanel() {
     const panel = document.getElementById('dash-panel-invoices');
@@ -498,9 +402,7 @@
           </div>
           <div class="font-semibold">No invoices yet</div>
           <p class="text-xs text-muted max-w-xs mx-auto">Your payment history will appear here after you subscribe to a Pro plan.</p>
-          <button data-dash-tab="subscription" class="dash-tab-btn mt-2 px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">View Plans</button>
         </div>`;
-      panel.querySelector('[data-dash-tab="subscription"]')?.addEventListener('click', () => renderTab('subscription'));
       return;
     }
 

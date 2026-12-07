@@ -5,7 +5,7 @@ const archiver = require('archiver');
 const db = require('../db');
 const config = require('../config/env');
 const { optionalAuth } = require('../middleware/auth');
-const { svgToEps, svgToPdf, svgToDxf } = require('../../engine/path_exporters');
+const { svgToEps, svgToPdf, svgToAi, svgToDxf } = require('../../engine/path_exporters');
 
 const router = express.Router();
 
@@ -35,7 +35,7 @@ async function streamZipArchive(res, req, eligible, zipFilename, format, batchId
   });
   archive.pipe(res);
 
-  const formatsToInclude = format === 'all' ? ['svg', 'eps', 'pdf', 'dxf'] : [format];
+  const formatsToInclude = format === 'all' ? ['svg', 'ai', 'eps', 'pdf', 'dxf'] : [format];
 
   for (let i = 0; i < eligible.length; i++) {
     const item = eligible[i];
@@ -48,6 +48,8 @@ async function streamZipArchive(res, req, eligible, zipFilename, format, batchId
     for (const fmt of formatsToInclude) {
       if (fmt === 'svg') {
         archive.append(svgContent, { name: `${base}.svg` });
+      } else if (fmt === 'ai') {
+        archive.append(svgToAi(svgContent, exportOpts), { name: `${base}.ai` });
       } else if (fmt === 'eps') {
         archive.append(svgToEps(svgContent, exportOpts), { name: `${base}.eps` });
       } else if (fmt === 'pdf') {
@@ -74,8 +76,8 @@ async function streamZipArchive(res, req, eligible, zipFilename, format, batchId
 router.get('/batch/:batchId/zip', optionalAuth, async (req, res) => {
   try {
     const format = String(req.query.format || 'svg').toLowerCase();
-    if (!['svg', 'eps', 'pdf', 'dxf', 'all'].includes(format)) {
-      return res.status(400).json({ error: 'Unsupported export format. Choose SVG, EPS, PDF, DXF, or ALL.' });
+    if (!['svg', 'ai', 'eps', 'pdf', 'dxf', 'all'].includes(format)) {
+      return res.status(400).json({ error: 'Unsupported export format. Choose SVG, AI, EPS, PDF, DXF, or ALL.' });
     }
     const rows = await db.query(
       `SELECT c.*, u.original_name
@@ -106,8 +108,8 @@ router.get('/batch/:batchId/zip', optionalAuth, async (req, res) => {
 router.get('/history/zip', optionalAuth, async (req, res) => {
   try {
     const format = String(req.query.format || 'svg').toLowerCase();
-    if (!['svg', 'eps', 'pdf', 'dxf', 'all'].includes(format)) {
-      return res.status(400).json({ error: 'Unsupported export format. Choose SVG, EPS, PDF, DXF, or ALL.' });
+    if (!['svg', 'ai', 'eps', 'pdf', 'dxf', 'all'].includes(format)) {
+      return res.status(400).json({ error: 'Unsupported export format. Choose SVG, AI, EPS, PDF, DXF, or ALL.' });
     }
 
     let rows = [];
@@ -118,7 +120,7 @@ router.get('/history/zip', optionalAuth, async (req, res) => {
          JOIN uploads u ON c.upload_id = u.id
          WHERE c.user_id = ? AND c.status = 'completed'
          ORDER BY c.id DESC
-         LIMIT 50`,
+         LIMIT 100`,
         [req.user.id]
       );
     } else if (req.sessionKey) {
@@ -128,7 +130,7 @@ router.get('/history/zip', optionalAuth, async (req, res) => {
          JOIN uploads u ON c.upload_id = u.id
          WHERE c.session_key = ? AND c.status = 'completed'
          ORDER BY c.id DESC
-         LIMIT 30`,
+         LIMIT 100`,
         [req.sessionKey]
       );
     }
@@ -154,8 +156,8 @@ router.get('/history/zip', optionalAuth, async (req, res) => {
 router.get('/:uuid/:format', optionalAuth, async (req, res) => {
   try {
     const fmt = String(req.params.format || 'svg').toLowerCase();
-    if (!['svg', 'eps', 'pdf', 'dxf'].includes(fmt)) {
-      return res.status(400).json({ error: 'Unsupported export format. Choose SVG, EPS, PDF, or DXF.' });
+    if (!['svg', 'ai', 'eps', 'pdf', 'dxf'].includes(fmt)) {
+      return res.status(400).json({ error: 'Unsupported export format. Choose SVG, AI, EPS, PDF, or DXF.' });
     }
 
     const conv = await db.queryOne(
@@ -186,6 +188,9 @@ router.get('/:uuid/:format', optionalAuth, async (req, res) => {
     if (fmt === 'svg') {
       payload = Buffer.from(svgContent, 'utf8');
       contentType = 'image/svg+xml';
+    } else if (fmt === 'ai') {
+      payload = svgToAi(svgContent, exportOpts);
+      contentType = 'application/postscript';
     } else if (fmt === 'eps') {
       payload = svgToEps(svgContent, exportOpts);
       contentType = 'application/postscript';

@@ -17,7 +17,7 @@ router.get('/history', optionalAuth, async (req, res) => {
          JOIN uploads u ON c.upload_id = u.id
          WHERE c.user_id = ?
          ORDER BY c.id DESC
-         LIMIT 50`,
+         LIMIT 100`,
         [req.user.id]
       );
     } else if (req.sessionKey) {
@@ -27,7 +27,7 @@ router.get('/history', optionalAuth, async (req, res) => {
          JOIN uploads u ON c.upload_id = u.id
          WHERE c.session_key = ?
          ORDER BY c.id DESC
-         LIMIT 30`,
+         LIMIT 100`,
         [req.sessionKey]
       );
     }

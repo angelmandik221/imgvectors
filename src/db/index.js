@@ -80,8 +80,9 @@ CREATE TABLE IF NOT EXISTS conversions (
   line_thickness TEXT NOT NULL DEFAULT 'medium',
   detail_level TEXT NOT NULL DEFAULT 'high',
   background TEXT NOT NULL DEFAULT 'transparent',
-  line_color TEXT NOT NULL DEFAULT '#111827',
+  line_color TEXT NOT NULL DEFAULT '#000000',
   vector_quality TEXT NOT NULL DEFAULT 'high',
+  auto_upscale INTEGER NOT NULL DEFAULT 1,
   smoothing TEXT NOT NULL DEFAULT 'medium',
   bg_removal INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'queued',
@@ -230,6 +231,12 @@ async function initDatabase() {
   }
   if (!cols.includes('no_fill')) {
     sqliteDb.exec('ALTER TABLE conversions ADD COLUMN no_fill INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!cols.includes('auto_upscale')) {
+    sqliteDb.exec('ALTER TABLE conversions ADD COLUMN auto_upscale INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!cols.includes('artboard_mode')) {
+    sqliteDb.exec("ALTER TABLE conversions ADD COLUMN artboard_mode TEXT NOT NULL DEFAULT 'automatic'");
   }
 
   const supCols = sqliteDb.prepare('PRAGMA table_info(support_requests)').all().map((c) => c.name);

@@ -24,7 +24,7 @@
       label: 'Default Vector Output Mode',
       type: 'select',
       category: 'engine',
-      options: ['stock_stroke_only', 'stock_line_only', 'color_vector', 'color_stroke'],
+      options: ['stock_stroke_only', 'stock_line_only', 'color_vector', 'color_stroke', 'live_sketch'],
     },
     default_detail_level: { label: 'Default Detail Level', type: 'select', category: 'engine', options: ['low', 'medium', 'high', 'ultra'] },
     default_smoothing: { label: 'Default Smoothing', type: 'select', category: 'engine', options: ['low', 'medium', 'high', 'ultra'] },
@@ -261,10 +261,12 @@
       if (tab === 'support') return await renderSupportTickets(panel);
       if (tab === 'appearance') return await renderAppearance(panel);
       if (tab === 'settings') return await renderAllSettings(panel);
+      if (tab === 'artboard') return await renderArtboardSettings(panel);
       if (tab === 'limits') return await renderLimits(panel);
       if (tab === 'ai') return await renderAiConfigs(panel);
       if (tab === 'ads') return await renderAds(panel);
       if (tab === 'reports') return await renderReports(panel);
+      if (tab === 'account') return await renderAdminAccount(panel);
     } catch (err) {
       panel.innerHTML = `<div class="surface-card p-6 text-xs text-red-500">${escapeHtml(err.message)}</div>`;
     }
@@ -312,6 +314,7 @@
         'Real-time platform metrics across users, billing revenue, vector conversions, and storage.',
         'M3 13h4v8H3v-8zm7-6h4v14h-4V7zm7-4h4v18h-4V3z',
         `<button type="button" data-jump-tab="users" class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-semibold hover:border-indigo-500 transition">Users</button>
+         <button type="button" data-jump-tab="account" class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-semibold hover:border-indigo-500 transition">Admin Account</button>
          <button type="button" data-jump-tab="payments" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Payments</button>`
       )}
 
@@ -1767,6 +1770,221 @@
     });
   }
 
+  // ==================== 9B. ARTBOARD SYSTEM ====================
+  async function renderArtboardSettings(panel) {
+    const { settings } = await request('/api/admin/settings');
+    const map = {};
+    for (const s of settings) map[s.setting_key] = s.setting_value;
+
+    const DEFAULT_PRESETS = '11000x6000,5000x5000,5000x3200,9000x3500,11000x3500,10000x4000';
+    const enabled = (map.artboard_enabled ?? 'true') === 'true';
+    const mode = map.artboard_mode || 'automatic';
+    const minW = parseInt(map.artboard_min_width, 10) || 5000;
+    const minH = parseInt(map.artboard_min_height, 10) || 300;
+    const padPxRaw = parseInt(map.artboard_padding_px, 10);
+    const paddingPx = Number.isFinite(padPxRaw) ? padPxRaw : 300;
+    const presetsStr = map.artboard_presets || DEFAULT_PRESETS;
+
+    const parsePresets = (raw) =>
+      String(raw || DEFAULT_PRESETS)
+        .split(/[\s,;]+/)
+        .map((s) => s.trim())
+        .filter((s) => /^\d{2,6}[xX×]\d{2,6}$/.test(s))
+        .map((s) => s.toLowerCase().replace('×', 'x'));
+
+    const presets = parsePresets(presetsStr);
+
+    panel.innerHTML = `
+      <form id="admin-artboard-form" class="space-y-4 text-xs">
+        <div class="surface-card p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-base">Artboard System &amp; Automatic Size Reference</h3>
+              <p class="text-muted">Automatically place generated vectors onto standardized stock artboards using image size reference and minimum dimensions.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700">
+              <input id="ab-enabled" type="checkbox" ${enabled ? 'checked' : ''} class="accent-indigo-600 w-4 h-4" />
+              <span class="font-semibold">Enable Artboard System</span>
+            </label>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block font-semibold text-muted mb-1">Artboard Setup Mode</label>
+              <select id="ab-mode" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-2">
+                <option value="automatic" ${mode === 'automatic' ? 'selected' : ''}>Automatic (Image Size Reference)</option>
+                <option value="minimum_only" ${mode === 'minimum_only' ? 'selected' : ''}>Minimum Size Only (Proportional)</option>
+                ${presets
+                  .map((p) => `<option value="${escapeHtml(p)}" ${mode === p ? 'selected' : ''}>Fixed: ${escapeHtml(p)} px</option>`)
+                  .join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-muted mb-1">Minimum Width (px)</label>
+              <input id="ab-min-w" type="number" min="100" max="50000" value="${minW}" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-muted mb-1">Minimum Height (px)</label>
+              <input id="ab-min-h" type="number" min="100" max="50000" value="${minH}" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-muted mb-1">Space Around / Margin (px)</label>
+              <input id="ab-padding-px" type="number" min="0" max="2000" value="${paddingPx}" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-2" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="font-semibold text-muted">Automatic Artboard Presets (Image Size Reference)</label>
+              <button id="ab-reset-presets-btn" type="button" class="text-[11px] font-semibold text-indigo-500 hover:underline">Reset Default 6 Presets</button>
+            </div>
+            <div id="ab-preset-chips" class="flex flex-wrap gap-2"></div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <input id="ab-presets-input" type="text" value="${escapeHtml(presets.join(','))}" placeholder="11000x6000,5000x5000,..." class="flex-1 min-w-[240px] rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-1.5 font-mono" />
+              <input id="ab-add-preset-val" type="text" placeholder="e.g. 8000x4500" class="w-36 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2.5 py-1.5 font-mono" />
+              <button id="ab-add-preset-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">+ Add Preset</button>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl surface-subtle border border-gray-200 dark:border-gray-800 space-y-2">
+            <div class="font-semibold">Image Size Reference Preview</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-muted">Test Image Size:</span>
+              <input id="ab-sim-w" type="number" min="10" value="1920" class="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2 py-1" />
+              <span>×</span>
+              <input id="ab-sim-h" type="number" min="10" value="1080" class="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-2 py-1" />
+              <span class="text-muted">px</span>
+              <span class="mx-2 text-muted">→</span>
+              <span id="ab-sim-result" class="font-bold text-indigo-500"></span>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Save Artboard Settings</button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    const presetsInput = document.getElementById('ab-presets-input');
+    const chipsWrap = document.getElementById('ab-preset-chips');
+    const modeSelect = document.getElementById('ab-mode');
+
+    function renderChipsAndSim() {
+      const list = parsePresets(presetsInput.value);
+      chipsWrap.innerHTML = list
+        .map((p) => {
+          const [w, h] = p.split('x').map(Number);
+          const ratio = (w / h).toFixed(2);
+          return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20 font-mono font-semibold">
+            <span>${escapeHtml(p)}px</span>
+            <span class="text-[10px] text-muted">(${ratio}:1)</span>
+            <button type="button" data-remove-preset="${escapeHtml(p)}" class="text-red-500 hover:text-red-400 font-bold ml-1" title="Remove">×</button>
+          </span>`;
+        })
+        .join('');
+
+      chipsWrap.querySelectorAll('[data-remove-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rem = btn.getAttribute('data-remove-preset');
+          const next = parsePresets(presetsInput.value).filter((x) => x !== rem);
+          presetsInput.value = next.join(',');
+          renderChipsAndSim();
+        });
+      });
+
+      const curMode = modeSelect.value;
+      const simW = Math.max(1, parseInt(document.getElementById('ab-sim-w').value, 10) || 1920);
+      const simH = Math.max(1, parseInt(document.getElementById('ab-sim-h').value, 10) || 1080);
+      const curMinW = Math.max(100, parseInt(document.getElementById('ab-min-w').value, 10) || 5000);
+      const curMinH = Math.max(100, parseInt(document.getElementById('ab-min-h').value, 10) || 300);
+
+      let outW = simW;
+      let outH = simH;
+      let label = '';
+      if (curMode === 'minimum_only') {
+        const s = Math.max(curMinW / simW, curMinH / simH, 1);
+        outW = Math.max(curMinW, Math.round(simW * s));
+        outH = Math.max(curMinH, Math.round(simH * s));
+        label = `${outW}×${outH}px (Minimum Size)`;
+      } else if (curMode !== 'automatic' && /^\d+x\d+$/.test(curMode)) {
+        const [pw, ph] = curMode.split('x').map(Number);
+        outW = Math.max(curMinW, pw);
+        outH = Math.max(curMinH, ph);
+        label = `${outW}×${outH}px (Fixed Preset)`;
+      } else {
+        const imgRatio = simW / simH;
+        let best = list[0] || '5000x5000';
+        let bestScore = Infinity;
+        for (const p of list) {
+          const [pw, ph] = p.split('x').map(Number);
+          const score = Math.abs(Math.log((pw / ph) / imgRatio));
+          if (score < bestScore) {
+            bestScore = score;
+            best = p;
+          }
+        }
+        const [bw, bh] = best.split('x').map(Number);
+        outW = Math.max(curMinW, bw);
+        outH = Math.max(curMinH, bh);
+        label = `${outW}×${outH}px (Auto-matched ${best})`;
+      }
+      document.getElementById('ab-sim-result').textContent = label;
+    }
+
+    renderChipsAndSim();
+    ['ab-presets-input', 'ab-mode', 'ab-min-w', 'ab-min-h', 'ab-sim-w', 'ab-sim-h'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', renderChipsAndSim);
+      document.getElementById(id)?.addEventListener('change', renderChipsAndSim);
+    });
+
+    document.getElementById('ab-add-preset-btn')?.addEventListener('click', () => {
+      const valEl = document.getElementById('ab-add-preset-val');
+      const cleaned = String(valEl.value || '').trim().toLowerCase().replace('×', 'x');
+      if (!/^\d{2,6}x\d{2,6}$/.test(cleaned)) {
+        return showToast('Enter preset as WIDTHxHEIGHT (e.g. 8000x4500)', 'error');
+      }
+      const next = parsePresets(`${presetsInput.value},${cleaned}`);
+      presetsInput.value = next.join(',');
+      valEl.value = '';
+      renderChipsAndSim();
+    });
+
+    document.getElementById('ab-reset-presets-btn')?.addEventListener('click', () => {
+      presetsInput.value = DEFAULT_PRESETS;
+      renderChipsAndSim();
+    });
+
+    document.getElementById('admin-artboard-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cleanPresets = parsePresets(presetsInput.value).join(',') || DEFAULT_PRESETS;
+      const payload = {
+        artboard_enabled: document.getElementById('ab-enabled').checked ? 'true' : 'false',
+        artboard_mode: document.getElementById('ab-mode').value,
+        artboard_min_width: String(Math.max(100, parseInt(document.getElementById('ab-min-w').value, 10) || 5000)),
+        artboard_min_height: String(Math.max(100, parseInt(document.getElementById('ab-min-h').value, 10) || 300)),
+        artboard_padding_px: String(Math.max(0, Math.min(2000, parseInt(document.getElementById('ab-padding-px').value, 10) || 0))),
+        artboard_presets: cleanPresets,
+      };
+      await request('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          settings: payload,
+          categories: {
+            artboard_enabled: 'artboard',
+            artboard_mode: 'artboard',
+            artboard_min_width: 'artboard',
+            artboard_min_height: 'artboard',
+            artboard_padding_px: 'artboard',
+            artboard_presets: 'artboard',
+          },
+        }),
+      });
+      showToast('Artboard settings saved!', 'success');
+      window.StockLineApp?.loadBootstrap();
+    });
+  }
+
   // ==================== 10. USAGE & STORAGE LIMITS ====================
   async function renderLimits(panel) {
     const { settings } = await request('/api/admin/settings');
@@ -1987,6 +2205,112 @@
             .join('')}
         </div>
       </div>`;
+  }
+
+  // ==================== 15. ADMIN ACCOUNT & PASSWORD ====================
+  async function renderAdminAccount(panel) {
+    const user = window.StockLineApp?.getUser();
+    if (!user) return;
+
+    panel.innerHTML = `
+      ${renderPanelHeader(
+        'Admin Account &amp; Password',
+        'Update your administrator display name, login email/username, or change your account password.',
+        'M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z'
+      )}
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="surface-card p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-full bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 font-bold text-sm flex items-center justify-center shrink-0">
+              ${escapeHtml(initialsOf(user.name || user.email))}
+            </div>
+            <div>
+              <h3 class="font-bold text-base">Admin Profile &amp; Username</h3>
+              <p class="text-xs text-muted">Role: <span class="font-semibold text-indigo-600 dark:text-indigo-400 uppercase">${escapeHtml(user.role)}</span> • Status: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${escapeHtml(user.status || 'active')}</span></p>
+            </div>
+          </div>
+
+          <form id="admin-profile-form" class="space-y-3.5 text-xs">
+            <div>
+              <label class="block font-semibold mb-1">Admin Display Name</label>
+              <input id="admin-acc-name" type="text" required value="${escapeHtml(user.name || '')}" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Admin Login Email / Username</label>
+              <input id="admin-acc-email" type="email" required value="${escapeHtml(user.email || '')}" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2 text-sm" />
+              <p class="text-[11px] text-muted mt-1">Used to sign in to the Admin Portal.</p>
+            </div>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Save Admin Profile</button>
+          </form>
+        </div>
+
+        <div class="surface-card p-6 space-y-4">
+          <div>
+            <h3 class="font-bold text-base">Change Admin Password</h3>
+            <p class="text-xs text-muted mt-0.5">Verify your current password before setting a new one (minimum 6 characters).</p>
+          </div>
+
+          <form id="admin-password-form" class="space-y-3.5 text-xs">
+            <div>
+              <label class="block font-semibold mb-1">Current Password</label>
+              <input id="admin-acc-curr-pw" type="password" required placeholder="Enter current password" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">New Password</label>
+              <input id="admin-acc-new-pw" type="password" required minlength="6" placeholder="At least 6 characters" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Confirm New Password</label>
+              <input id="admin-acc-confirm-pw" type="password" required minlength="6" placeholder="Re-enter new password" class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">Update Password</button>
+          </form>
+        </div>
+      </div>`;
+
+    document.getElementById('admin-profile-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await request('/api/admin/account', {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: document.getElementById('admin-acc-name').value.trim(),
+            email: document.getElementById('admin-acc-email').value.trim(),
+          }),
+        });
+        window.StockLineApp?.setUser(res.user);
+        const sidebarRole = document.getElementById('admin-sidebar-role');
+        if (sidebarRole) sidebarRole.textContent = res.user.name || res.user.email;
+        showToast(res.message || 'Admin profile updated!', 'success');
+        renderAdminAccount(panel);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('admin-password-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPassword = document.getElementById('admin-acc-curr-pw').value;
+      const newPassword = document.getElementById('admin-acc-new-pw').value;
+      const confirmPassword = document.getElementById('admin-acc-confirm-pw').value;
+
+      if (newPassword !== confirmPassword) {
+        return showToast('New password and confirmation do not match.', 'error');
+      }
+
+      try {
+        const res = await request('/api/admin/account', {
+          method: 'PUT',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        window.StockLineApp?.setUser(res.user);
+        showToast('Admin password updated successfully!', 'success');
+        e.target.reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
   }
 
   function initAdmin() {

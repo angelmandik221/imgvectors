@@ -4,6 +4,7 @@
   const state = {
     uploads: [], // { uuid, original_name, file_size, width, height, preview_url }
     jobs: [], // { uuid, upload_uuid, original_name, status, progress, svgContent, previewNodes, conversion }
+    sessionHistory: [], // conversions completed in the current workspace session (cleared on refresh/reset)
     activeBatchId: null,
     activeJobUuid: null,
     viewMode: 'slider',
@@ -20,8 +21,10 @@
       smoothing: 'high',
       corner_style: 'smooth',
       vector_quality: 'high',
+      auto_upscale: true,
       background: 'transparent',
-      line_color: '#111827',
+      line_color: '#000000',
+      artboard_mode: 'automatic',
       bg_removal: true,
     },
     pollingTimer: null,
@@ -50,10 +53,14 @@
     if (styleEl) styleEl.value = s.style;
     const bgRemEl = document.getElementById('opt-bg-removal');
     if (bgRemEl) bgRemEl.checked = Boolean(s.bg_removal);
+    const autoUpEl = document.getElementById('opt-auto-upscale');
+    if (autoUpEl) autoUpEl.checked = s.auto_upscale !== undefined ? Boolean(s.auto_upscale) : true;
     const noFillEl = document.getElementById('opt-no-fill');
     if (noFillEl) noFillEl.checked = Boolean(s.no_fill);
     const colorEl = document.getElementById('opt-line-color');
     if (colorEl) colorEl.value = s.line_color;
+    const abEl = document.getElementById('opt-artboard-mode');
+    if (abEl) abEl.value = s.artboard_mode || 'automatic';
 
     document.querySelectorAll('[data-pill-group]').forEach((group) => {
       const key = group.getAttribute('data-pill-group');
@@ -64,6 +71,7 @@
 
     const isColor = s.vector_mode === 'color_vector' || s.vector_mode === 'color_stroke';
     const isColorStroke = s.vector_mode === 'color_stroke' || (s.vector_mode === 'color_vector' && s.no_fill);
+    const isLiveSketch = s.vector_mode === 'live_sketch';
     document.getElementById('ws-color-palette-wrap')?.classList.toggle('hidden', !isColor);
     document.getElementById('ws-line-style-wrap')?.classList.toggle('hidden', isColor);
     document.getElementById('ws-line-thickness-wrap')?.classList.toggle('hidden', isColor && !isColorStroke);
@@ -71,7 +79,9 @@
 
     const hintEl = document.getElementById('ws-mode-hint');
     if (hintEl) {
-      if (s.vector_mode === 'stock_stroke_only') {
+      if (isLiveSketch) {
+        hintEl.textContent = 'Live animated hand-drawn sketch vector stock output (fill="none").';
+      } else if (s.vector_mode === 'stock_stroke_only') {
         hintEl.textContent = 'All shapes traced as one smooth stroke (fill="none").';
       } else if (isColor) {
         hintEl.textContent = isColorStroke
@@ -92,6 +102,7 @@
       stock_line_only: 'Fill',
       color_vector: 'Color Fill',
       color_stroke: 'Color 1-Stroke',
+      live_sketch: 'Live Sketch',
     };
     const summaryEl = document.getElementById('ws-settings-summary');
     if (summaryEl) summaryEl.textContent = modeLabels[s.vector_mode] || '1-Stroke';
@@ -103,7 +114,9 @@
     const genBtn = document.getElementById('ws-generate-btn');
     if (!genBtn) return;
     let modeLabel = '1-Stroke Vector';
-    if (state.settings.vector_mode === 'color_stroke' || (state.settings.vector_mode === 'color_vector' && state.settings.no_fill)) {
+    if (state.settings.vector_mode === 'live_sketch') {
+      modeLabel = 'Live Sketch Vector';
+    } else if (state.settings.vector_mode === 'color_stroke' || (state.settings.vector_mode === 'color_vector' && state.settings.no_fill)) {
       modeLabel = 'Color 1-Stroke Vector';
     } else if (state.settings.vector_mode === 'color_vector') {
       modeLabel = 'Color Vector';
@@ -224,6 +237,7 @@
     const hadJobs = state.jobs.length > 0;
     state.uploads = [];
     state.jobs = [];
+    state.sessionHistory = [];
     state.activeBatchId = null;
     state.activeJobUuid = null;
 
@@ -263,6 +277,7 @@
 
     renderBatchStrip();
     renderUploadQueue();
+    loadWorkspaceHistory();
     if (removedUploads.length || hadJobs) {
       showToast('Queued files cleared.', 'info');
     }
@@ -447,49 +462,106 @@
     if (lblEl && label) lblEl.textContent = label;
   }
 
+  async function loadJobPreviewIfNeeded(job) {
+    if (!job || job.status !== 'completed' || job.svgContent) return;
+    try {
+      const res = await request(`/api/convert/status/${job.uuid}?includeNodes=1`);
+      job.conversion = res.conversion;
+      job.svgContent = res.svgContent;
+      job.previewNodes = res.previewNodes;
+    } catch {}
+  }
+
   async function pollJobs() {
     if (state.pollingTimer) clearTimeout(state.pollingTimer);
     let anyPending = false;
     let totalProgress = 0;
 
-    for (const job of state.jobs) {
-      if (job.status === 'completed' || job.status === 'failed') {
-        totalProgress += 100;
-        continue;
-      }
+    if (state.activeBatchId && state.jobs.length > 1) {
       try {
-        const res = await request(`/api/convert/status/${job.uuid}?includeNodes=1`);
-        const conv = res.conversion;
-        job.status = conv.status;
-        job.progress = conv.progress;
-        job.conversion = conv;
-        job.svgContent = res.svgContent;
-        job.previewNodes = res.previewNodes;
-        totalProgress += conv.status === 'completed' || conv.status === 'failed' ? 100 : conv.progress;
-        if (conv.status === 'queued' || conv.status === 'processing') anyPending = true;
+        const batchRes = await request(`/api/convert/batch/${state.activeBatchId}`);
+        const byUuid = new Map((batchRes.jobs || []).map((c) => [c.uuid, c]));
+        for (const job of state.jobs) {
+          const conv = byUuid.get(job.uuid);
+          if (conv) {
+            job.status = conv.status;
+            job.progress = conv.progress;
+            job.conversion = conv;
+          }
+          totalProgress += job.status === 'completed' || job.status === 'failed' ? 100 : (job.progress || 0);
+          if (job.status === 'queued' || job.status === 'processing') anyPending = true;
+        }
+        const activeJob = state.jobs.find((j) => j.uuid === state.activeJobUuid) || state.jobs[0];
+        if (activeJob && activeJob.status === 'completed' && !activeJob.svgContent) {
+          await loadJobPreviewIfNeeded(activeJob);
+        }
       } catch {
         anyPending = true;
       }
+    } else {
+      for (const job of state.jobs) {
+        if (job.status === 'completed' || job.status === 'failed') {
+          totalProgress += 100;
+          continue;
+        }
+        try {
+          const res = await request(`/api/convert/status/${job.uuid}?includeNodes=1`);
+          const conv = res.conversion;
+          job.status = conv.status;
+          job.progress = conv.progress;
+          job.conversion = conv;
+          job.svgContent = res.svgContent;
+          job.previewNodes = res.previewNodes;
+          totalProgress += conv.status === 'completed' || conv.status === 'failed' ? 100 : conv.progress;
+          if (conv.status === 'queued' || conv.status === 'processing') anyPending = true;
+        } catch {
+          anyPending = true;
+        }
+      }
     }
 
-    const avgPct = state.jobs.length ? Math.round(totalProgress / state.jobs.length) : 0;
-    updateProgressUI(avgPct, anyPending ? 'Tracing & smoothing Bezier curves...' : 'Vectorization complete!');
+    const totalCount = state.jobs.length;
+    const completedCount = state.jobs.filter((j) => j.status === 'completed').length;
+    const failedCount = state.jobs.filter((j) => j.status === 'failed').length;
+    const avgPct = totalCount ? Math.round(totalProgress / totalCount) : 0;
+
+    const progressLabel =
+      totalCount > 1
+        ? anyPending
+          ? `Generating vectors: ${completedCount} / ${totalCount} completed`
+          : `Completed: ${completedCount} / ${totalCount} vectors generated`
+        : anyPending
+          ? 'Tracing & smoothing Bezier curves...'
+          : 'Vectorization complete!';
+
+    updateProgressUI(avgPct, progressLabel);
     renderBatchStrip();
     renderActiveJob();
 
     if (anyPending) {
-      state.pollingTimer = setTimeout(pollJobs, 550);
+      state.pollingTimer = setTimeout(pollJobs, totalCount > 10 ? 900 : 550);
     } else {
       document.getElementById('ws-generate-btn').disabled = false;
       setTimeout(() => {
         document.getElementById('ws-progress-wrap')?.classList.add('hidden');
       }, 1200);
+      recordSessionHistoryFromJobs(state.jobs);
       loadWorkspaceHistory();
-      const failed = state.jobs.filter((j) => j.status === 'failed');
-      if (failed.length) {
-        showToast(failed[0].conversion?.error_message || 'A conversion failed.', 'error');
+      if (failedCount) {
+        const firstErr = state.jobs.find((j) => j.status === 'failed')?.conversion?.error_message;
+        showToast(
+          totalCount > 1
+            ? `Batch finished: ${completedCount} / ${totalCount} completed (${failedCount} failed).`
+            : firstErr || 'A conversion failed.',
+          'error'
+        );
       } else {
-        showToast('Genuine editable vector artwork ready!', 'success');
+        showToast(
+          totalCount > 1
+            ? `Batch complete: ${completedCount} / ${totalCount} vectors generated!`
+            : 'Genuine editable vector artwork ready!',
+          'success'
+        );
       }
     }
   }
@@ -497,13 +569,36 @@
   function renderBatchStrip() {
     syncUploadActionsBar();
     const strip = document.getElementById('ws-batch-strip');
+    const summaryEl = document.getElementById('ws-batch-summary');
     const zipBox = document.getElementById('ws-batch-zip-box');
+    const zipCountEl = document.getElementById('ws-batch-zip-count');
     if (!strip) return;
 
     if (state.jobs.length <= 1) {
       strip.classList.add('hidden');
+      summaryEl?.classList.add('hidden');
       zipBox?.classList.add('hidden');
       return;
+    }
+
+    const totalCount = state.jobs.length;
+    const completedCount = state.jobs.filter((j) => j.status === 'completed').length;
+    const failedCount = state.jobs.filter((j) => j.status === 'failed').length;
+    const pendingCount = totalCount - completedCount - failedCount;
+
+    if (summaryEl) {
+      summaryEl.classList.remove('hidden');
+      const statusText = pendingCount > 0 ? `${pendingCount} remaining...` : 'All Done';
+      summaryEl.innerHTML = `
+        <span class="inline-flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full ${pendingCount > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}"></span>
+          <span>Completed: <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">${completedCount}</strong> / <strong class="tabular-nums">${totalCount}</strong> vectors generated${failedCount ? ` <span class="text-red-500">(${failedCount} failed)</span>` : ''}</span>
+        </span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pendingCount > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">${statusText}</span>`;
+    }
+
+    if (zipCountEl) {
+      zipCountEl.textContent = `${completedCount} / ${totalCount} ready`;
     }
 
     strip.classList.remove('hidden');
@@ -528,8 +623,10 @@
       .join('');
 
     strip.querySelectorAll('[data-job-uuid]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         state.activeJobUuid = btn.getAttribute('data-job-uuid');
+        const activeJob = state.jobs.find((j) => j.uuid === state.activeJobUuid);
+        await loadJobPreviewIfNeeded(activeJob);
         renderBatchStrip();
         renderActiveJob();
       });
@@ -593,7 +690,12 @@
     const c = job.conversion;
     document.getElementById('stat-paths').textContent = c?.path_count ? c.path_count.toLocaleString() : '—';
     document.getElementById('stat-nodes').textContent = c?.node_count ? c.node_count.toLocaleString() : '—';
-    document.getElementById('stat-dims').textContent = c?.width ? `${c.width}×${c.height}` : '—';
+    let artboardDims = c?.width ? `${c.width}×${c.height}px` : '—';
+    if (ready && job.svgContent) {
+      const vb = /\bviewBox="0\s+0\s+([\d.]+)\s+([\d.]+)"/i.exec(job.svgContent);
+      if (vb) artboardDims = `${Math.round(parseFloat(vb[1]))}×${Math.round(parseFloat(vb[2]))}px`;
+    }
+    document.getElementById('stat-dims').textContent = artboardDims;
     document.getElementById('stat-ms').textContent = c?.processing_ms ? `${c.processing_ms} ms` : '—';
 
     // Enable/disable export & re-trace buttons
@@ -689,7 +791,6 @@
   }
 
   async function clearAndRefreshHistory() {
-    const container = document.getElementById('ws-history-list');
     const refreshBtn = document.getElementById('ws-refresh-history');
     const refreshIcon = refreshBtn?.querySelector('.refresh-icon');
     const refreshLabel = refreshBtn?.querySelector('.refresh-label');
@@ -702,10 +803,8 @@
 
     try {
       const res = await request('/api/dashboard/history', { method: 'DELETE' });
-      if (container) {
-        container.innerHTML = '<div class="text-muted text-center py-3">No recent conversions yet.</div>';
-      }
-      setHistoryAllDownloadEnabled(false);
+      state.sessionHistory = [];
+      loadWorkspaceHistory();
       showToast(
         res.cleared > 0
           ? `Removed all ${res.cleared} recent conversion${res.cleared === 1 ? '' : 's'}.`
@@ -723,23 +822,52 @@
     }
   }
 
-  async function loadWorkspaceHistory() {
+  function recordSessionHistoryFromJobs(jobs) {
+    if (!Array.isArray(jobs) || !jobs.length) return;
+    const byUuid = new Map();
+    for (const job of jobs) {
+      const conv = job?.conversion || {};
+      const uuid = conv.uuid || job?.uuid;
+      if (!uuid) continue;
+      byUuid.set(uuid, {
+        uuid,
+        project_title: conv.project_title || job.original_name || conv.original_name || 'Vector',
+        original_name: conv.original_name || job.original_name || 'Vector',
+        style: conv.style || state.settings.style || 'stock_line',
+        path_count: conv.path_count || 0,
+        status: conv.status || job.status || 'completed',
+      });
+    }
+    for (const existing of state.sessionHistory) {
+      if (!byUuid.has(existing.uuid)) {
+        byUuid.set(existing.uuid, existing);
+      }
+    }
+    state.sessionHistory = Array.from(byUuid.values()).slice(0, 50);
+  }
+
+  function loadWorkspaceHistory() {
+    const card = document.getElementById('ws-history-card');
     const container = document.getElementById('ws-history-list');
     if (!container) return;
 
-    try {
-      const data = await request('/api/dashboard/history');
-      const items = data.history || [];
-      if (!items.length) {
-        container.innerHTML = '<div class="text-muted text-center py-3">No recent conversions yet.</div>';
-        setHistoryAllDownloadEnabled(false);
-        return;
-      }
-      setHistoryAllDownloadEnabled(items.some((item) => item.status === 'completed'));
-      container.innerHTML = items
-        .slice(0, 12)
-        .map(
-          (item) => `
+    const items = state.sessionHistory || [];
+    if (!items.length) {
+      container.innerHTML = '';
+      if (card) card.classList.add('hidden');
+      setHistoryAllDownloadEnabled(false);
+      return;
+    }
+
+    if (card) card.classList.remove('hidden');
+    const completedCount = items.filter((item) => item.status === 'completed').length;
+    setHistoryAllDownloadEnabled(completedCount > 0);
+    const countEl = document.getElementById('ws-history-all-count');
+    if (countEl) countEl.textContent = completedCount > 0 ? `(${completedCount})` : '';
+    container.innerHTML = items
+      .slice(0, 12)
+      .map(
+        (item) => `
         <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl surface-subtle">
           <div class="min-w-0">
             <div class="font-semibold truncate">${escapeHtml(item.project_title || item.original_name)}</div>
@@ -754,22 +882,18 @@
             }
           </div>
         </div>`
-        )
-        .join('');
+      )
+      .join('');
 
-      container.querySelectorAll('[data-load-conv]').forEach((btn) => {
-        btn.addEventListener('click', () => openExistingConversion(btn.getAttribute('data-load-conv')));
+    container.querySelectorAll('[data-load-conv]').forEach((btn) => {
+      btn.addEventListener('click', () => openExistingConversion(btn.getAttribute('data-load-conv')));
+    });
+    container.querySelectorAll('[data-dl-svg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-dl-svg');
+        downloadFile(`/api/export/${id}/svg`, `stockline-${id.slice(0, 8)}.svg`).catch((e) => showToast(e.message, 'error'));
       });
-      container.querySelectorAll('[data-dl-svg]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-dl-svg');
-          downloadFile(`/api/export/${id}/svg`, `stockline-${id.slice(0, 8)}.svg`).catch((e) => showToast(e.message, 'error'));
-        });
-      });
-    } catch {
-      container.innerHTML = '<div class="text-muted text-center py-2">Could not load history.</div>';
-      setHistoryAllDownloadEnabled(false);
-    }
+    });
   }
 
   async function openExistingConversion(uuid) {
@@ -838,7 +962,7 @@
           btn.classList.add('active');
           state.settings[key] = btn.getAttribute('data-val');
           if (key === 'vector_mode') {
-            if (state.settings.vector_mode === 'stock_stroke_only' || state.settings.vector_mode === 'color_stroke') {
+            if (state.settings.vector_mode === 'stock_stroke_only' || state.settings.vector_mode === 'color_stroke' || state.settings.vector_mode === 'live_sketch') {
               state.settings.no_fill = true;
             } else if (state.settings.vector_mode === 'stock_line_only' || state.settings.vector_mode === 'color_vector') {
               state.settings.no_fill = false;
@@ -867,6 +991,14 @@
     });
     document.getElementById('opt-bg-removal')?.addEventListener('change', (e) => {
       state.settings.bg_removal = e.target.checked;
+      saveWorkspaceState();
+    });
+    document.getElementById('opt-auto-upscale')?.addEventListener('change', (e) => {
+      state.settings.auto_upscale = e.target.checked;
+      saveWorkspaceState();
+    });
+    document.getElementById('opt-artboard-mode')?.addEventListener('change', (e) => {
+      state.settings.artboard_mode = e.target.value || 'automatic';
       saveWorkspaceState();
     });
 

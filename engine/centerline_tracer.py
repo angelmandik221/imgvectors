@@ -87,8 +87,13 @@ def extract_skeleton_polylines(skel: np.ndarray, min_len: int = 3) -> list[tuple
             return None
         if len(candidates) == 1:
             return candidates[0]
-        back = chain[-min(len(chain), 8)]
-        vx, vy = curr[1] - back[1], curr[0] - back[0]
+        if len(chain) >= 12:
+            back = chain[-min(len(chain), 14)]
+            front = chain[-4]
+        else:
+            back = chain[-min(len(chain), 8)]
+            front = curr
+        vx, vy = front[1] - back[1], front[0] - back[0]
         vn = math.hypot(vx, vy)
         if vn < 1e-5:
             return candidates[0]
@@ -97,6 +102,26 @@ def extract_skeleton_polylines(skel: np.ndarray, min_len: int = 3) -> list[tuple
 
         best_cand = None
         best_dot = 0.55  # Allow 45-deg pixel grid diagonal steps along curves/bars while blocking >= 60-deg side T-junctions
+        # If two other neighbors at `curr` form a collinear through-bar and incoming direction is a side T-stem, stop here!
+        prev_pt = chain[-2] if len(chain) >= 2 else None
+        all_nbrs = [nb for nb in neighbors(curr) if nb != prev_pt]
+        if len(all_nbrs) >= 2:
+            for i_a in range(len(all_nbrs)):
+                na = all_nbrs[i_a]
+                ax, ay = na[1] - curr[1], na[0] - curr[0]
+                la = math.hypot(ax, ay) or 1.0
+                ax /= la
+                ay /= la
+                for i_b in range(i_a + 1, len(all_nbrs)):
+                    nb = all_nbrs[i_b]
+                    bx, by = nb[1] - curr[1], nb[0] - curr[0]
+                    lb = math.hypot(bx, by) or 1.0
+                    bx /= lb
+                    by /= lb
+                    if (ax * bx + ay * by) <= -0.78:
+                        # (na, nb) is a straight/smooth through-stroke; if incoming is a side stem/fillet, stop!
+                        if max(abs(vx * ax + vy * ay), abs(vx * bx + vy * by)) < 0.60:
+                            return None
         for cand in candidates:
             cx, cy = cand[1] - curr[1], cand[0] - curr[0]
             cn = math.hypot(cx, cy)
@@ -139,15 +164,53 @@ def extract_skeleton_polylines(skel: np.ndarray, min_len: int = 3) -> list[tuple
 
         closed = len(chain) > 5 and math.hypot(chain[0][0] - chain[-1][0], chain[0][1] - chain[-1][1]) <= 2.8
         pts = [(float(c), float(r)) for (r, c) in chain]
+        # Erase 3-4px Zhang-Suen Y-junction dents on smooth/straight through-strokes (circles & straight bars)
+        n_c = len(pts)
+        if n_c >= 10:
+            junc_indices = [
+                idx for idx in range(n_c)
+                if deg.get(chain[idx], 0) > 2 and (closed or (4 <= idx <= n_c - 5))
+            ]
+            for j_idx in junc_indices:
+                p_lo = pts[(j_idx - 4) % n_c]
+                p_mid = pts[j_idx]
+                p_hi = pts[(j_idx + 4) % n_c]
+                v1x, v1y = p_mid[0] - p_lo[0], p_mid[1] - p_lo[1]
+                v2x, v2y = p_hi[0] - p_mid[0], p_hi[1] - p_mid[1]
+                l1, l2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
+                if l1 > 1e-4 and l2 > 1e-4 and ((v1x * v2x + v1y * v2y) / (l1 * l2)) >= 0.64:
+                    for off in range(-3, 4):
+                        t = (off + 4) / 8.0
+                        pts[(j_idx + off) % n_c] = (
+                            p_lo[0] + t * (p_hi[0] - p_lo[0]),
+                            p_lo[1] + t * (p_hi[1] - p_lo[1]),
+                        )
         polylines.append((pts, closed))
 
-    # 1. Start from endpoints first, then junctions, then isolated loops
+    # 1. Start from endpoints first, then collinear through-arms at junctions, then remaining branches, then isolated loops
     for start in [pt for pt, d in deg.items() if d == 1]:
         for nxt in neighbors(start):
             trace_from(start, nxt)
 
     for start in [pt for pt, d in deg.items() if d > 2]:
-        for nxt in neighbors(start):
+        nbrs = neighbors(start)
+        # Prioritize collinear opposite pairs so circles and straight bars trace unbroken before side T-stems
+        scored_nbrs = []
+        for n_a in nbrs:
+            va_x, va_y = n_a[1] - start[1], n_a[0] - start[0]
+            la = math.hypot(va_x, va_y) or 1.0
+            best_opp = 1.0
+            for n_b in nbrs:
+                if n_b == n_a:
+                    continue
+                vb_x, vb_y = n_b[1] - start[1], n_b[0] - start[0]
+                lb = math.hypot(vb_x, vb_y) or 1.0
+                dot = (va_x * vb_x + va_y * vb_y) / (la * lb)
+                if dot < best_opp:
+                    best_opp = dot
+            scored_nbrs.append((best_opp, n_a))
+        scored_nbrs.sort(key=lambda item: item[0])
+        for _, nxt in scored_nbrs:
             trace_from(start, nxt)
 
     for start in list(active):
@@ -160,7 +223,7 @@ def extract_skeleton_polylines(skel: np.ndarray, min_len: int = 3) -> list[tuple
 def merge_connected_polylines(polylines: list[tuple[list[tuple[float, float]], bool]], max_gap: float = 10.0):
     """Merge nearby open endpoints into continuous strokes and seal near-closed loops."""
     closed_list = [p for p in polylines if p[1]]
-    open_list = [list(p[0]) for p in polylines if not p[1]]
+    open_list = sorted([list(p[0]) for p in polylines if not p[1]], key=len, reverse=True)
 
     merged = True
     while merged and len(open_list) > 1:
@@ -209,7 +272,7 @@ def merge_connected_polylines(polylines: list[tuple[list[tuple[float, float]], b
                     v1x, v1y = p_mid[0] - p_pre[0], p_mid[1] - p_pre[1]
                     v2x, v2y = p_post[0] - p_mid[0], p_post[1] - p_mid[1]
                     n1, n2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
-                    min_cos = 0.30 if best_dist > 1.8 else -0.15
+                    min_cos = 0.30 if best_dist > 1.8 else -0.35
                     if n1 > 1e-5 and n2 > 1e-5 and ((v1x * v2x + v1y * v2y) / (n1 * n2)) < min_cos:
                         continue
 
@@ -843,20 +906,20 @@ def _snap_polyline_endpoints_to_nodes(
             dist_c = math.hypot(ex - ncx, ey - ncy)
             is_ring = nw <= 0.0
             if is_ring:
-                # Only snap short <= 7.5px gaps right at an intersecting T-junction onto a large ring
-                if abs(dist_c - nr) > 7.5 or abs(math.hypot(ax - ncx, ay - ncy) - nr) < 1.5:
+                # Snap T-junctions & angled collars (up to 16px at HD/Ultra-HD stroke widths) onto the ring perimeter
+                if abs(dist_c - nr) > 16.0 or abs(math.hypot(ax - ncx, ay - ncy) - nr) < 1.5:
                     continue
-                max_step = 8.5
+                max_step = 18.0
             else:
                 if not (nr * 0.40 <= dist_c <= nr + max(20.0, nw * 2.5)) or dist_c < 1e-3:
                     continue
                 max_step = max(22.0, nw * 2.8)
             rx, ry = (ex - ncx) / dist_c, (ey - ncy) / dist_c
-            # Direction alignment: stems move toward node center; ring junctions can approach from outside (-r) or inside (+r)
+            # Direction alignment: stems move toward node center; ring junctions can approach at shallow collar angles
             proj = ux_stem * (-rx) + uy_stem * (-ry)
             if not is_ring and proj < 0.38:
                 continue
-            if is_ring and abs(proj) < 0.35:
+            if is_ring and abs(proj) < 0.15:
                 continue
             fx, fy = ex - ncx, ey - ncy
             b = 2.0 * (fx * ux_stem + fy * uy_stem)
@@ -891,6 +954,104 @@ def _snap_polyline_endpoints_to_nodes(
                 best_target = cand_pt
         if best_target is not None:
             work[end_idx] = best_target
+    return work
+
+
+def _snap_endpoints_to_emitted_paths(
+    pts: list[tuple[float, float]],
+    emitted_pts: list[np.ndarray],
+    orig_mask: np.ndarray | None = None,
+    max_gap: float = 16.0,
+) -> list[tuple[float, float]]:
+    """Extend open T/Y-junction stems straight along their true incoming direction onto nearby emitted paths."""
+    if len(pts) < 4 or not emitted_pts:
+        return pts
+    work = list(pts)
+    mh, mw = orig_mask.shape[:2] if orig_mask is not None else (0, 0)
+    for end_idx in (0, -1):
+        n_w = len(work)
+        if n_w < 4:
+            break
+        ex, ey = work[end_idx]
+        adj_idx = min(4, n_w - 1) if end_idx == 0 else max(-n_w, -5)
+        ax, ay = work[adj_idx]
+
+        # Find nearest emitted curve to this endpoint
+        best_curve = None
+        best_i = 0
+        best_d = max_gap
+        for curve in emitted_pts:
+            if len(curve) < 2:
+                continue
+            dists = np.hypot(curve[:, 0] - ex, curve[:, 1] - ey)
+            min_i = int(np.argmin(dists))
+            d = float(dists[min_i])
+            if d > best_d:
+                continue
+            adj_d = float(np.min(np.hypot(curve[:, 0] - ax, curve[:, 1] - ay)))
+            if adj_d <= d + 0.5:
+                continue
+            best_d = d
+            best_i = min_i
+            best_curve = curve
+
+        if best_curve is None:
+            continue
+
+        # Compute clean incoming stem direction outside the Y-junction flare (points 4..12 away from endpoint)
+        near_off = min(4, n_w - 2)
+        far_off = min(12, n_w - 1)
+        p_near = work[near_off] if end_idx == 0 else work[-1 - near_off]
+        p_far = work[far_off] if end_idx == 0 else work[-1 - far_off]
+        sdx, sdy = p_near[0] - p_far[0], p_near[1] - p_far[1]
+        sln = math.hypot(sdx, sdy)
+        tx, ty = float(best_curve[best_i, 0]), float(best_curve[best_i, 1])
+
+        hit_pt = None
+        if sln > 1.5:
+            ux, uy = sdx / sln, sdy / sln
+            # Ray-intersect p_near + t*(ux, uy) against local segments of best_curve around best_i
+            i_lo = max(0, best_i - 8)
+            i_hi = min(len(best_curve) - 1, best_i + 8)
+            best_t_err = 1e18
+            for k in range(i_lo, i_hi):
+                x1, y1 = float(best_curve[k, 0]), float(best_curve[k, 1])
+                x2, y2 = float(best_curve[k + 1, 0]), float(best_curve[k + 1, 1])
+                sx, sy = x2 - x1, y2 - y1
+                denom = ux * sy - uy * sx
+                if abs(denom) < 1e-5:
+                    continue
+                qpx, qpy = x1 - p_near[0], y1 - p_near[1]
+                t_ray = (qpx * sy - qpy * sx) / denom
+                u_seg = (qpx * uy - qpy * ux) / denom
+                if -0.25 <= u_seg <= 1.25 and 0.0 <= t_ray <= max_gap + 18.0:
+                    cand_x = p_near[0] + ux * t_ray
+                    cand_y = p_near[1] + uy * t_ray
+                    err = math.hypot(cand_x - tx, cand_y - ty)
+                    if err < 14.0 and err < best_t_err:
+                        best_t_err = err
+                        hit_pt = (cand_x, cand_y)
+
+        if hit_pt is None:
+            hit_pt = (tx, ty)
+
+        # Verify foreground ink bridges p_near -> hit_pt in orig_mask
+        bridge_d = math.hypot(hit_pt[0] - ex, hit_pt[1] - ey)
+        if bridge_d > max_gap + 2.0:
+            continue
+        if orig_mask is not None and bridge_d > 2.0:
+            mx_i = int(round(0.5 * (ex + hit_pt[0])))
+            my_i = int(round(0.5 * (ey + hit_pt[1])))
+            y_lo, y_hi = max(0, my_i - 2), min(mh, my_i + 3)
+            x_lo, x_hi = max(0, mx_i - 2), min(mw, mx_i + 3)
+            if y_lo >= y_hi or x_lo >= x_hi or not np.any(orig_mask[y_lo:y_hi, x_lo:x_hi] > 0):
+                continue
+
+        # Replace Y-bent tail points between p_near and end_idx with a single straight segment to hit_pt
+        if end_idx == 0:
+            work = [hit_pt] + work[near_off:]
+        else:
+            work = work[:len(work) - near_off] + [hit_pt]
     return work
 
 
@@ -1671,6 +1832,49 @@ def trace_mask_to_single_strokes(
         merged = [(pts, cl) for (pts, cl) in merged if len(pts) >= min_len]
         merged.sort(key=lambda item: len(item[0]), reverse=True)
 
+        # Post-merge junction-dent straightening: erase medial-ridge Y-flares where open T-stems meet smooth bars/circles
+        open_endpoints = []
+        for m_pts, m_cl in merged:
+            if not m_cl and len(m_pts) >= 2:
+                open_endpoints.append(m_pts[0])
+                open_endpoints.append(m_pts[-1])
+        if open_endpoints:
+            ep_arr = np.array(open_endpoints, dtype=np.float32)
+            cleaned_merged = []
+            for m_pts, m_cl in merged:
+                n_m = len(m_pts)
+                if n_m >= 16:
+                    pts_arr = np.array(m_pts, dtype=np.float32)
+                    work_m = list(m_pts)
+                    # Find interior indices near another branch's endpoint
+                    for k_m in range(n_m):
+                        if not m_cl and (k_m < 7 or k_m > n_m - 8):
+                            continue
+                        px_m, py_m = pts_arr[k_m]
+                        # Skip if this point IS one of the polyline's own endpoints
+                        d_ep = np.hypot(ep_arr[:, 0] - px_m, ep_arr[:, 1] - py_m)
+                        if float(np.min(d_ep)) <= 9.0:
+                            # Make sure it's not just matching its own endpoint
+                            if not m_cl and (math.hypot(px_m - m_pts[0][0], py_m - m_pts[0][1]) < 1.0 or math.hypot(px_m - m_pts[-1][0], py_m - m_pts[-1][1]) < 1.0):
+                                continue
+                            p_lo = work_m[(k_m - 7) % n_m]
+                            p_mid = work_m[k_m]
+                            p_hi = work_m[(k_m + 7) % n_m]
+                            v1x, v1y = p_mid[0] - p_lo[0], p_mid[1] - p_lo[1]
+                            v2x, v2y = p_hi[0] - p_mid[0], p_hi[1] - p_mid[1]
+                            l1, l2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
+                            if l1 > 1e-4 and l2 > 1e-4 and ((v1x * v2x + v1y * v2y) / (l1 * l2)) >= 0.72:
+                                for off in range(-6, 7):
+                                    t = (off + 7) / 14.0
+                                    work_m[(k_m + off) % n_m] = (
+                                        p_lo[0] + t * (p_hi[0] - p_lo[0]),
+                                        p_lo[1] + t * (p_hi[1] - p_lo[1]),
+                                    )
+                    cleaned_merged.append((work_m, m_cl))
+                else:
+                    cleaned_merged.append((m_pts, m_cl))
+            merged = cleaned_merged
+
         unfolded_merged = []
         for pts, cl in merged:
             # Unfold flat zero-area back-and-forth skeleton hairpins into clean single-stroke open lines
@@ -1717,6 +1921,12 @@ def trace_mask_to_single_strokes(
 
         min_arc = {"low": 10.0, "medium": 7.0, "high": 4.2, "ultra": 3.0}.get(detail_level, 4.5)
         for pts, closed in merged:
+            if not closed and emitted_pts and len(pts) >= 5:
+                interior_pts = pts[1:-1] if len(pts) >= 7 else pts
+                if _is_redundant_fragment(interior_pts, emitted_pts, tol=5.0):
+                    continue
+            if not closed and emitted_pts:
+                pts = _snap_endpoints_to_emitted_paths(pts, emitted_pts, orig_mask=mask, max_gap=20.0)
             d = simplify_and_fit_bezier(
                 pts,
                 closed,

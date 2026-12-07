@@ -53,26 +53,23 @@ def refine_mask_corners_and_smooth(mask: np.ndarray, smoothing: str, corner_styl
         return mask
 
     if preserve_lineart:
-        # Smooth raster/JPEG edge teeth on solid regions while applying only light subpixel smoothing on thin lines.
-        has_thin = bool(np.any(thin_px_ss))
-        light_smooth = cv2.GaussianBlur(mask, (3, 3), 0.45 * ss) if has_thin else None
+        # Smooth raster/JPEG edge teeth uniformly so curves never show binary thin/thick transition steps.
         if half_w >= 3.5 and smoothing == "ultra" and corner_style == "smooth":
             heavy = cv2.medianBlur(mask, 5)
         elif half_w >= 2.2 and smoothing in ("high", "ultra") and corner_style == "smooth":
             heavy = cv2.medianBlur(mask, 3)
         else:
             heavy = mask
-        base_sigma = {"low": 0.35, "medium": 0.62, "high": 0.98, "ultra": 1.65}.get(smoothing, 0.70)
+        base_sigma = {"low": 0.40, "medium": 0.68, "high": 1.02, "ultra": 1.65}.get(smoothing, 0.72)
         if corner_style == "balanced":
-            base_sigma *= 0.72
+            base_sigma *= 0.78
         if upscaled_input:
-            base_sigma = max(base_sigma, 0.65) * 1.18
-        eff_sigma = min(base_sigma, max(0.42, half_w * 0.42))
+            base_sigma = max(base_sigma, 0.70) * 1.18
+        eff_sigma = min(base_sigma, max(0.55, half_w * 0.48))
         sigma = eff_sigma * ss
         k_g = max(3, int(round(sigma * 4.5)) | 1)
         heavy = cv2.GaussianBlur(heavy, (k_g, k_g), sigma)
-        merged = np.where(thin_px_ss, light_smooth, heavy) if light_smooth is not None else heavy
-        _, mask = cv2.threshold(merged, 127, 255, cv2.THRESH_BINARY)
+        _, mask = cv2.threshold(heavy, 127, 255, cv2.THRESH_BINARY)
         return mask
 
     if corner_style == "smooth" or smoothing == "ultra":
@@ -156,8 +153,8 @@ def compute_foreground_mask(bgr: np.ndarray, alpha: np.ndarray | None) -> np.nda
         return np.full((h, w), 255, dtype=np.uint8)
 
 
-def load_and_upscale_for_vector(input_path: str, quality: str, max_dim_map: dict) -> tuple[np.ndarray, np.ndarray | None, int, int, float, bool]:
-    """Load raster image and progressively upscale low-resolution inputs into a clean HD canvas for smooth vectorization."""
+def load_and_upscale_for_vector(input_path: str, quality: str, max_dim_map: dict, auto_upscale: bool = True) -> tuple[np.ndarray, np.ndarray | None, int, int, float, bool]:
+    """Load raster image and progressively upscale low-resolution or 6K-targeted inputs into a clean HD/6K canvas for smooth vectorization."""
     img = cv2.imread(input_path, cv2.IMREAD_UNCHANGED)
     if img is None:
         raise ValueError(f"Unable to read image: {input_path}")
@@ -181,7 +178,10 @@ def load_and_upscale_for_vector(input_path: str, quality: str, max_dim_map: dict
     min_side = min(orig_h, orig_w)
     is_low_res = max_side < 1000 or (min_side < 750 and max_side < target_max)
 
-    if is_low_res:
+    if auto_upscale and quality == "6k" and max_side < target_max:
+        # Upscale uploaded image cleanly up to 6K (6000px) canvas for ultra-crisp vector tracing
+        scale = min(12.0, float(target_max) / max_side)
+    elif auto_upscale and is_low_res:
         # Automatically elevate low-resolution uploads to at least HD vector resolution (up to 8x)
         hd_floor = 1200 if quality == "standard" else 1600
         target_side = max(target_max, hd_floor)
@@ -221,8 +221,9 @@ def load_and_upscale_for_vector(input_path: str, quality: str, max_dim_map: dict
 
 def preprocess_image(input_path: str, output_path: str, options: dict) -> dict:
     quality = options.get("vector_quality", "high")
-    max_dim_map = {"standard": 1200, "high": 1800, "ultra_hd": 2400}
-    bgr, alpha, orig_h, orig_w, scale, auto_upscaled = load_and_upscale_for_vector(input_path, quality, max_dim_map)
+    auto_upscale = bool(options.get("auto_upscale", True))
+    max_dim_map = {"standard": 1200, "high": 1800, "ultra_hd": 2400, "6k": 6000}
+    bgr, alpha, orig_h, orig_w, scale, auto_upscaled = load_and_upscale_for_vector(input_path, quality, max_dim_map, auto_upscale=auto_upscale)
 
     h, w = bgr.shape[:2]
     style = options.get("style", "stock_line")
@@ -535,8 +536,9 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
     """Quantize image into clean flat color regions and export per-color binary masks for Potrace."""
     os.makedirs(output_dir, exist_ok=True)
     quality = options.get("vector_quality", "high")
-    max_dim_map = {"standard": 1100, "high": 1600, "ultra_hd": 2200}
-    bgr, alpha, orig_h, orig_w, scale, auto_upscaled = load_and_upscale_for_vector(input_path, quality, max_dim_map)
+    auto_upscale = bool(options.get("auto_upscale", True))
+    max_dim_map = {"standard": 1100, "high": 1600, "ultra_hd": 2200, "6k": 6000}
+    bgr, alpha, orig_h, orig_w, scale, auto_upscaled = load_and_upscale_for_vector(input_path, quality, max_dim_map, auto_upscale=auto_upscale)
 
     h, w = bgr.shape[:2]
     smoothing = options.get("smoothing", "medium")
@@ -592,8 +594,8 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
                 fg_ramp = np.clip((fg_score - 127.5) * 2.1 + 127.5, 0.0, 255.0)
                 fg_blur = cv2.GaussianBlur(fg_ramp, (3, 3), 0.65)
                 fg_bool = (fg_rgb_delta > 22) | (fg_lab_dist > 13.5)
-                # Seal tiny enclosed white pinholes inside glossy/gradient outlines without closing genuine icon holes
-                hole_cap = max(12, int(h * w * 0.000012))
+                # Seal tiny 1-2px JPEG grain pinholes while preserving genuine small white details (e.g. salt dots, thin rim gaps)
+                hole_cap = max(4, int(h * w * 0.000003))
                 inv_fg = (~fg_bool).astype(np.uint8)
                 n_h, h_lbl, h_stats, _ = cv2.connectedComponentsWithStats(inv_fg, connectivity=8)
                 if n_h > 1:
@@ -619,7 +621,10 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
 
     # On flat artboards, avoid pyrMeanShiftFiltering (which introduces 10px spatial ripples on curved color seams)
     if is_flat_bg:
-        filtered = cv2.bilateralFilter(raw_bgr, 5, 28, 28)
+        if (not no_fill) and smoothing in ("high", "ultra"):
+            filtered = cv2.bilateralFilter(raw_bgr, 7, 38, 38)
+        else:
+            filtered = cv2.bilateralFilter(raw_bgr, 5, 28, 28)
     else:
         filtered = cv2.pyrMeanShiftFiltering(raw_bgr, 10, 22)
         for _ in range({"low": 1, "medium": 1, "high": 2, "ultra": 2}.get(smoothing, 1)):
@@ -836,7 +841,7 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
     if is_thin_dominant:
         min_area = {"low": 14, "medium": 8, "high": 4, "ultra": 2}.get(detail, 4)
     elif not no_fill and is_flat_bg:
-        min_area = max(min_area, int(h * w * 0.00016))
+        min_area = max(min_area, int(h * w * 0.00003))
 
     # Reassign tiny foreign-cluster border slivers (< min_area) back to their adjacent surviving foreground cluster
     # so border anti-aliasing never turns into bitten white chips when small specks are removed.
@@ -861,6 +866,43 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
             coords = np.column_stack((sy_all, sx_all))
             oy, ox = np.where(orphan_mask)
             ol = nearest_lbl[orphan_mask] - 1
+            ok_o = (ol >= 0) & (ol < len(coords))
+            oy, ox, ol = oy[ok_o], ox[ok_o], ol[ok_o]
+            nsy, nsx = coords[ol, 0], coords[ol, 1]
+            near_enough = ((oy - nsy) ** 2 + (ox - nsx) ** 2) <= 25
+            label_map[oy[near_enough], ox[near_enough]] = label_map[nsy[near_enough], nsx[near_enough]]
+
+    # Remove 1-2px wide anti-aliased transition slivers clinging to boundaries of other color layers
+    if is_flat_bg and (not no_fill) and k > 1:
+        k3 = np.ones((3, 3), dtype=np.uint8)
+        sliver_mask = np.zeros((h, w), dtype=bool)
+        core_mask_all = np.zeros((h, w), dtype=bool)
+        for j in range(k):
+            cj_u8 = (label_map == j).astype(np.uint8)
+            if not np.any(cj_u8):
+                continue
+            num_cc, cc_lbl, cc_stats, _ = cv2.connectedComponentsWithStats(cj_u8, connectivity=8)
+            other_fg = (label_map >= 0) & (label_map != j)
+            other_near = cv2.dilate(other_fg.astype(np.uint8), k3, iterations=1) > 0
+            for cid in range(1, num_cc):
+                comp = cc_lbl == cid
+                eroded = cv2.erode(comp.astype(np.uint8), k3, iterations=1)
+                if np.any(eroded > 0):
+                    core_mask_all |= comp
+                    continue
+                # Zero 3x3 core: check if this thin 1-2px strip clings to another color layer on a gradient edge
+                touch_frac = float(np.sum(comp & other_near)) / max(1, int(cc_stats[cid, cv2.CC_STAT_AREA]))
+                if touch_frac >= 0.35 and float(np.median(grad[comp])) > 16.0:
+                    sliver_mask |= comp
+                else:
+                    core_mask_all |= comp
+        if np.any(sliver_mask) and np.any(core_mask_all):
+            seed_u8 = core_mask_all.astype(np.uint8)
+            _, nearest_lbl = cv2.distanceTransformWithLabels(1 - seed_u8, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+            sy_all, sx_all = np.where(seed_u8 > 0)
+            coords = np.column_stack((sy_all, sx_all))
+            oy, ox = np.where(sliver_mask)
+            ol = nearest_lbl[sliver_mask] - 1
             ok_o = (ol >= 0) & (ol < len(coords))
             oy, ox, ol = oy[ok_o], ox[ok_o], ol[ok_o]
             nsy, nsx = coords[ol, 0], coords[ol, 1]
@@ -950,6 +992,32 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
     # Sort largest base regions first, finest highlights on top
     layers.sort(key=lambda item: item["area"], reverse=True)
 
+    # Reassign any interior foreground pixels dropped by per-layer speck removal to the nearest surviving layer
+    # so textured/vintage color fills never develop white pinhole speckles.
+    if not no_fill and len(layers) > 1:
+        k_erode_inner = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        inner_fg = cv2.erode(fg_union_1x, k_erode_inner, iterations=1) > 0
+        covered = np.zeros((h, w), dtype=bool)
+        for item in layers:
+            covered |= (item["mask"] > 0)
+        missing = inner_fg & (~covered)
+        if np.any(missing) and np.any(covered):
+            cov_u8 = covered.astype(np.uint8)
+            _, nearest_cov = cv2.distanceTransformWithLabels(1 - cov_u8, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+            cy_all, cx_all = np.where(cov_u8 > 0)
+            cov_coords = np.column_stack((cy_all, cx_all))
+            my, mx = np.where(missing)
+            ml = nearest_cov[missing] - 1
+            ok_m = (ml >= 0) & (ml < len(cov_coords))
+            my, mx, ml = my[ok_m], mx[ok_m], ml[ok_m]
+            nsy, nsx = cov_coords[ml, 0], cov_coords[ml, 1]
+            near_m = ((my - nsy) ** 2 + (mx - nsx) ** 2) <= 64
+            my, mx, nsy, nsx = my[near_m], mx[near_m], nsy[near_m], nsx[near_m]
+            for item in layers:
+                hit = item["mask"][nsy, nsx] > 0
+                if np.any(hit):
+                    item["mask"][my[hit], mx[hit]] = 255
+
     # For filled color layers, tuck a clean 2px under-lap apron strictly inside upper layers & 2px inside outer silhouette
     # BEFORE 2x cubic supersampling & subpixel smoothing so touching seams have ZERO gaps, ZERO worms, and silky curves!
     if not no_fill and layers:
@@ -962,7 +1030,8 @@ def preprocess_color_layers(input_path: str, output_dir: str, options: dict) -> 
             m_1x = item["mask"]
             fg_a = item["fg_alpha"]
             if np.any(upper_union_1x > 0):
-                safe_upper = cv2.bitwise_and(upper_union_1x, safe_fg_1x)
+                upper_inset = cv2.erode(upper_union_1x, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=1)
+                safe_upper = cv2.bitwise_and(upper_inset, safe_fg_1x)
                 apron_1x = cv2.bitwise_and(cv2.dilate(m_1x, k_apron, iterations=1), safe_upper)
                 combined_1x = cv2.bitwise_or(m_1x, apron_1x)
             else:
