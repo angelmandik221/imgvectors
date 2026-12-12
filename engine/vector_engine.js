@@ -8,18 +8,27 @@ const { countSvgMetrics } = require('./path_exporters');
 const { applyArtboardToSvg } = require('./artboard');
 const { splitCompoundPathsIntoGroups } = require('./grouping');
 const { analyzeImageWithAI } = require('../src/services/aiEnhancer');
+const { fallbackMonochromePreprocess, fallbackColorPreprocess } = require('./fallback_tracer');
 
 const PYTHON_SCRIPT = path.join(__dirname, 'preprocess_opencv.py');
+let cachedPythonBin = null;
+let pythonOpenCvUnavailable = false;
 
-function runOpenCvPreprocess(inputPath, outputPngPath, options) {
+function execPythonPreprocess(pythonBin, inputPath, outputPngPath, options) {
   return new Promise((resolve, reject) => {
     execFile(
-      config.pythonBin,
+      pythonBin,
       [PYTHON_SCRIPT, inputPath, outputPngPath, JSON.stringify(options)],
       { timeout: 60000, maxBuffer: 10 * 1024 * 1024 },
       (err, stdout, stderr) => {
         if (err) {
-          return reject(new Error(`OpenCV preprocessing failed: ${stderr || err.message}`));
+          const msg = stderr || err.message || '';
+          const wrapped = new Error(`OpenCV preprocessing failed: ${msg}`);
+          wrapped.code = err.code;
+          wrapped.isMissingEnv =
+            err.code === 'ENOENT' ||
+            /No module named ['"]?(cv2|numpy|PIL)/i.test(msg);
+          return reject(wrapped);
         }
         try {
           const lines = stdout.trim().split('\n');
@@ -31,6 +40,35 @@ function runOpenCvPreprocess(inputPath, outputPngPath, options) {
       }
     );
   });
+}
+
+async function runOpenCvPreprocess(inputPath, outputPngPath, options) {
+  if (pythonOpenCvUnavailable) {
+    throw new Error('OpenCV runtime unavailable in this environment');
+  }
+  const candidates = cachedPythonBin
+    ? [cachedPythonBin]
+    : config.pythonBin === 'python'
+      ? ['python', 'python3']
+      : [config.pythonBin];
+
+  let lastErr = null;
+  for (const bin of candidates) {
+    try {
+      const meta = await execPythonPreprocess(bin, inputPath, outputPngPath, options);
+      cachedPythonBin = bin;
+      return meta;
+    } catch (err) {
+      lastErr = err;
+      if (err.code === 'ENOENT') continue;
+      if (err.isMissingEnv) {
+        pythonOpenCvUnavailable = true;
+      }
+      throw err;
+    }
+  }
+  pythonOpenCvUnavailable = true;
+  throw lastErr || new Error('Python binary not found');
 }
 
 function traceWithPotrace(bitmapPath, traceParams) {
@@ -107,27 +145,6 @@ async function traceSolidMaskSubpaths(maskPath, traceParams) {
     }
   }
   return subpaths;
-}
-
-/**
- * Fallback pure-Node Sharp preprocessing if Python/OpenCV were ever unavailable.
- */
-async function fallbackSharpPreprocess(inputPath, outputPngPath, options) {
-  const meta = await sharp(inputPath).metadata();
-  const maxSide = options.vector_quality === '6k' ? 6000 : options.vector_quality === 'ultra_hd' ? 2000 : 1400;
-  await sharp(inputPath)
-    .flatten({ background: '#ffffff' })
-    .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: false })
-    .grayscale()
-    .normalize()
-    .threshold(165)
-    .png()
-    .toFile(outputPngPath);
-  return {
-    width: meta.width || 1000,
-    height: meta.height || 1000,
-    fallback: true,
-  };
 }
 
 /**
@@ -210,93 +227,100 @@ async function convertRasterToVector({ inputPath, outputSvgPath, options, onProg
       config.tempDir,
       `layers_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
     );
-    prepMeta = await runOpenCvPreprocess(inputPath, layersDir, effectiveOptions);
-    report(65);
+    try {
+      try {
+        prepMeta = await runOpenCvPreprocess(inputPath, layersDir, effectiveOptions);
+      } catch (err) {
+        console.warn('[VectorEngine] Color OpenCV fallback activated:', err.message);
+        prepMeta = await fallbackColorPreprocess(inputPath, layersDir, effectiveOptions);
+      }
+      report(65);
 
-    const groups = [];
-    const layers = prepMeta.layers || [];
-    if (prepMeta.mode === 'color_stroke') {
-      const strokeWidthPx = computeStrokeWidthPx(prepMeta);
-      const strokeTraceParams = {
-        ...potraceParams,
-        alphaMax: cornerAlphaMap[effectiveOptions.corner_style] ?? 0.90,
-        optTolerance:
-          effectiveOptions.smoothing === 'ultra'
-            ? 0.60
-            : Math.max(0.45, potraceParams.optTolerance),
-      };
-      for (let i = 0; i < layers.length; i++) {
-        const layer = layers[i];
-        const pathMatches = [...(layer.paths || [])];
-        if (layer.solid_file && fs.existsSync(layer.solid_file)) {
-          const solidSubpaths = await traceSolidMaskSubpaths(layer.solid_file, strokeTraceParams);
-          pathMatches.push(...solidSubpaths);
+      const groups = [];
+      const layers = prepMeta.layers || [];
+      if (prepMeta.mode === 'color_stroke') {
+        const strokeWidthPx = computeStrokeWidthPx(prepMeta);
+        const strokeTraceParams = {
+          ...potraceParams,
+          alphaMax: cornerAlphaMap[effectiveOptions.corner_style] ?? 0.90,
+          optTolerance:
+            effectiveOptions.smoothing === 'ultra'
+              ? 0.60
+              : Math.max(0.45, potraceParams.optTolerance),
+        };
+        for (let i = 0; i < layers.length; i++) {
+          const layer = layers[i];
+          const pathMatches = [...(layer.paths || [])];
+          if (layer.solid_file && fs.existsSync(layer.solid_file)) {
+            const solidSubpaths = await traceSolidMaskSubpaths(layer.solid_file, strokeTraceParams);
+            pathMatches.push(...solidSubpaths);
+          }
+          if (pathMatches.length) {
+            const inner = pathMatches
+              .map((d, pIdx) => `    <path id="color-${i + 1}-stroke-${pIdx + 1}" d="${d}"/>`)
+              .join('\n');
+            groups.push(
+              `  <g id="color-layer-${i + 1}" fill="none" stroke="${layer.color}" stroke-width="${strokeWidthPx}" stroke-linecap="round" stroke-linejoin="round">\n${inner}\n  </g>`
+            );
+          }
         }
-        if (pathMatches.length) {
-          const inner = pathMatches
-            .map((d, pIdx) => `    <path id="color-${i + 1}-stroke-${pIdx + 1}" d="${d}"/>`)
-            .join('\n');
-          groups.push(
-            `  <g id="color-layer-${i + 1}" fill="none" stroke="${layer.color}" stroke-width="${strokeWidthPx}" stroke-linecap="round" stroke-linejoin="round">\n${inner}\n  </g>`
-          );
+      } else {
+        const colorTraceParams = {
+          ...potraceParams,
+          alphaMax: effectiveOptions.corner_style === 'sharp' ? 0.40 : (effectiveOptions.corner_style === 'smooth' ? 1.15 : 0.90),
+          optTolerance:
+            effectiveOptions.smoothing === 'ultra'
+              ? 0.58
+              : effectiveOptions.smoothing === 'high'
+                ? 0.38
+                : Math.max(0.24, potraceParams.optTolerance),
+        };
+        for (let i = 0; i < layers.length; i++) {
+          const layer = layers[i];
+          const rawLayerSvg = await traceWithPotrace(layer.file, colorTraceParams);
+          const pathMatches = [];
+          const regex = /\bd="([^"]+)"/gi;
+          let m;
+          while ((m = regex.exec(rawLayerSvg)) !== null) {
+            if (m[1] && m[1].trim().length > 0) pathMatches.push(m[1].trim());
+          }
+          if (pathMatches.length) {
+            const inner = pathMatches
+              .map((d, pIdx) => `    <path id="color-${i + 1}-path-${pIdx + 1}" d="${d}"/>`)
+              .join('\n');
+            groups.push(`  <g id="color-layer-${i + 1}" fill="${layer.color}" stroke="none" fill-rule="evenodd">\n${inner}\n  </g>`);
+          }
         }
       }
-    } else {
-      const colorTraceParams = {
-        ...potraceParams,
-        alphaMax: effectiveOptions.corner_style === 'sharp' ? 0.40 : (effectiveOptions.corner_style === 'smooth' ? 1.15 : 0.90),
-        optTolerance:
-          effectiveOptions.smoothing === 'ultra'
-            ? 0.58
-            : effectiveOptions.smoothing === 'high'
-              ? 0.38
-              : Math.max(0.24, potraceParams.optTolerance),
-      };
-      for (let i = 0; i < layers.length; i++) {
-        const layer = layers[i];
-        const rawLayerSvg = await traceWithPotrace(layer.file, colorTraceParams);
-        const pathMatches = [];
-        const regex = /\bd="([^"]+)"/gi;
-        let m;
-        while ((m = regex.exec(rawLayerSvg)) !== null) {
-          if (m[1] && m[1].trim().length > 0) pathMatches.push(m[1].trim());
-        }
-        if (pathMatches.length) {
-          const inner = pathMatches
-            .map((d, pIdx) => `    <path id="color-${i + 1}-path-${pIdx + 1}" d="${d}"/>`)
-            .join('\n');
-          groups.push(`  <g id="color-layer-${i + 1}" fill="${layer.color}" stroke="none" fill-rule="evenodd">\n${inner}\n  </g>`);
-        }
+      report(88);
+
+      const bgMode = effectiveOptions.background || 'transparent';
+      const svgW = prepMeta.width;
+      const svgH = prepMeta.height;
+      let bgElement = '';
+      if (bgMode === 'white') {
+        bgElement = `  <rect id="stockline-background" width="${svgW}" height="${svgH}" fill="#FFFFFF"/>\n`;
+      } else if (bgMode === 'black') {
+        bgElement = `  <rect id="stockline-background" width="${svgW}" height="${svgH}" fill="#0B0F19"/>\n`;
       }
-    }
 
-    fs.rmSync(layersDir, { recursive: true, force: true });
-    report(88);
+      const svgTitle = prepMeta.mode === 'color_stroke'
+        ? 'StockLine AI Color Single-Stroke Vector Artwork'
+        : 'StockLine AI Color Vector Artwork';
+      const svgComment = prepMeta.mode === 'color_stroke'
+        ? 'Generated by StockLine AI (Color Single-Stroke Smooth Centerline + Potrace Bezier Engine - No Fill)'
+        : 'Generated by StockLine AI (OpenCV K-Means + Smooth Bezier Color Vector Engine)';
 
-    const bgMode = effectiveOptions.background || 'transparent';
-    const svgW = prepMeta.width;
-    const svgH = prepMeta.height;
-    let bgElement = '';
-    if (bgMode === 'white') {
-      bgElement = `  <rect id="stockline-background" width="${svgW}" height="${svgH}" fill="#FFFFFF"/>\n`;
-    } else if (bgMode === 'black') {
-      bgElement = `  <rect id="stockline-background" width="${svgW}" height="${svgH}" fill="#0B0F19"/>\n`;
-    }
-
-    const svgTitle = prepMeta.mode === 'color_stroke'
-      ? 'StockLine AI Color Single-Stroke Vector Artwork'
-      : 'StockLine AI Color Vector Artwork';
-    const svgComment = prepMeta.mode === 'color_stroke'
-      ? 'Generated by StockLine AI (Color Single-Stroke Smooth Centerline + Potrace Bezier Engine - No Fill)'
-      : 'Generated by StockLine AI (OpenCV K-Means + Smooth Bezier Color Vector Engine)';
-
-    cleanSvg = `<?xml version="1.0" encoding="UTF-8"?>
+      cleanSvg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
   <!-- ${svgComment} -->
   <title>${svgTitle}</title>
 ${bgElement}${groups.join('\n')}
 </svg>
 `;
+    } finally {
+      fs.rmSync(layersDir, { recursive: true, force: true });
+    }
   } else {
     const preprocessedPng = path.join(
       config.tempDir,
@@ -307,7 +331,7 @@ ${bgElement}${groups.join('\n')}
       prepMeta = await runOpenCvPreprocess(inputPath, preprocessedPng, effectiveOptions);
     } catch (err) {
       console.warn('[VectorEngine] OpenCV fallback activated:', err.message);
-      prepMeta = await fallbackSharpPreprocess(inputPath, preprocessedPng, effectiveOptions);
+      prepMeta = await fallbackMonochromePreprocess(inputPath, preprocessedPng, effectiveOptions);
     }
 
     report(65);

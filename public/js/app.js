@@ -748,16 +748,21 @@
         const fItems = JSON.parse(s.footer_links_json);
         const fNav = document.getElementById('footer-links-nav');
         if (fNav && Array.isArray(fItems)) {
-          fNav.innerHTML = fItems
-            .filter((it) => it && it.enabled !== false && it.label)
-            .map((it) => {
-              const target = String(it.target || 'home').trim();
-              if (target === 'external' || /^https?:\/\//i.test(String(it.url || ''))) {
-                return `<a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener" class="hover:underline">${escapeHtml(it.label)}</a>`;
-              }
-              return `<a href="#${escapeHtml(target)}" data-nav="${escapeHtml(target)}" class="hover:underline">${escapeHtml(it.label)}</a>`;
-            })
-            .join('');
+          const activeLinks = fItems.filter((it) => it && it.enabled !== false && it.label);
+          const renderFooterLink = (it) => {
+            const target = String(it.target || 'home').trim();
+            if (target === 'external' || /^https?:\/\//i.test(String(it.url || ''))) {
+              return `<a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener" class="hover:underline">${escapeHtml(it.label)}</a>`;
+            }
+            return `<a href="#${escapeHtml(target)}" data-nav="${escapeHtml(target)}" class="hover:underline">${escapeHtml(it.label)}</a>`;
+          };
+          const splitAt = activeLinks.length > 1 ? Math.ceil(activeLinks.length / 2) : activeLinks.length;
+          const line1 = activeLinks.slice(0, splitAt).map(renderFooterLink).join('');
+          const line2 = activeLinks.slice(splitAt).map(renderFooterLink).join('');
+          fNav.className = 'flex flex-col items-center sm:items-start gap-1.5';
+          fNav.innerHTML = line2
+            ? `<div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-1">${line1}</div><div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-1">${line2}</div>`
+            : `<div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-1">${line1}</div>`;
           fNav.querySelectorAll('[data-nav]').forEach((el) => {
             el.addEventListener('click', (e) => {
               e.preventDefault();
@@ -1262,7 +1267,10 @@
       renderCheckoutSummary();
     }
 
-    const initialHash = (window.location.hash || '#home').replace('#', '');
+    const rawHash = decodeURIComponent((window.location.hash || '#home').replace('#', '')).trim().toLowerCase();
+    const initialHash = ['image-to-stock', 'images-to-stock', 'images to vector', 'images-to-vector'].includes(rawHash)
+      ? 'workspace'
+      : rawHash;
     if (initialHash === 'checkout') openCheckout();
     else navigate(['home', 'workspace', 'pricing', 'support', 'dashboard', 'admin'].includes(initialHash) ? initialHash : 'home');
   });
